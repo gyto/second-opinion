@@ -1,6 +1,6 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import type { AuthRequest, Determination, RequestStatus } from "./domain";
+import type { AuthRequest, Determination, Draft, RequestStatus } from "./domain";
 
 // D1 binding from wrangler.jsonc. Locally `next dev` gets a SQLite file under .wrangler/.
 async function db() {
@@ -39,4 +39,12 @@ export async function closeRequest(id: string, status: Exclude<RequestStatus, "p
     .bind(status, JSON.stringify(determination ?? null), id)
     .run();
   return res.meta.changes === 1;
+}
+
+/** Saves the agent's draft on the server, so the signature step never trusts a draft sent by the browser. */
+export async function saveDraft(id: string, draft: Draft & { model: string }) {
+  await (await db())
+    .prepare("UPDATE auth_requests SET doc = json_set(doc, '$.draft', json(?1)) WHERE id = ?2 AND status = 'pending'")
+    .bind(JSON.stringify(draft), id)
+    .run();
 }

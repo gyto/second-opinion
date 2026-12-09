@@ -1,0 +1,93 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { QueueRow } from "@/lib/db";
+import { patientName, type RequestStatus } from "@/lib/domain";
+import { formatDate, OUTCOME_LABEL, OUTCOME_VARIANT, PRIORITY_LABEL, STATUS_LABEL } from "@/lib/labels";
+
+type Filter = RequestStatus | "all";
+const FILTERS: Filter[] = ["pending", "decided", "manual_review", "all"];
+
+/** Client Component: search and filter run in the browser, the 120 rows arrive once from the server. */
+export function QueueTable({ rows }: { rows: QueueRow[] }) {
+  const [filter, setFilter] = useState<Filter>("pending");
+  const [query, setQuery] = useState("");
+
+  const counts = useMemo(() => {
+    const c: Record<Filter, number> = { all: rows.length, pending: 0, decided: 0, manual_review: 0 };
+    for (const r of rows) c[r.status]++;
+    return c;
+  }, [rows]);
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows.filter(
+      (r) =>
+        (filter === "all" || r.status === filter) &&
+        (!q || r._id.toLowerCase().includes(q) || patientName(r.patient).toLowerCase().includes(q) || r.service.display.toLowerCase().includes(q)),
+    );
+  }, [rows, filter, query]);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+          {FILTERS.map((f) => (
+            <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+              {f === "all" ? "All" : STATUS_LABEL[f]} <span className="opacity-70">{counts[f]}</span>
+            </Button>
+          ))}
+        </div>
+        <Input type="search" aria-label="Search by patient, request ID or service" placeholder="Search patient, ID or service" className="max-w-xs" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+
+      <div className="rounded-xl border bg-card">
+        <Table>
+          <TableCaption className="sr-only">Prior-authorization requests</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Request</TableHead>
+              <TableHead>Patient</TableHead>
+              <TableHead>Service</TableHead>
+              <TableHead>Plan</TableHead>
+              <TableHead>Priority</TableHead>
+              <TableHead>Submitted (UTC)</TableHead>
+              <TableHead>Status</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {visible.map((r) => (
+              <TableRow key={r._id} className="relative">
+                <TableCell className="font-mono text-xs">
+                  {/* The link covers the whole row, so the row is clickable but stays one tab stop. */}
+                  <Link href={`/reviews/${r._id}`} className="after:absolute after:inset-0 focus-visible:underline">{r._id}</Link>
+                </TableCell>
+                <TableCell className="font-medium">{patientName(r.patient)}</TableCell>
+                <TableCell>{r.service.display}</TableCell>
+                <TableCell className="text-muted-foreground">{r.coverage.payor}</TableCell>
+                <TableCell>
+                  <Badge variant={r.priority === "urgent" ? "destructive" : "secondary"}>{PRIORITY_LABEL[r.priority]}</Badge>
+                </TableCell>
+                <TableCell className="text-muted-foreground">{formatDate(r.submittedAt)}</TableCell>
+                <TableCell>
+                  {r.outcome ? <Badge variant={OUTCOME_VARIANT[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Badge> : <Badge variant="outline">{STATUS_LABEL[r.status]}</Badge>}
+                </TableCell>
+              </TableRow>
+            ))}
+            {visible.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="text-muted-foreground py-10 text-center">No requests match.</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <p className="text-muted-foreground text-sm" aria-live="polite">Showing {visible.length} of {rows.length} requests.</p>
+    </div>
+  );
+}

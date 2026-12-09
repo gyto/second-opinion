@@ -7,7 +7,7 @@ async function db() {
   return (await getCloudflareContext({ async: true })).env.DB;
 }
 
-export type QueueRow = Pick<AuthRequest, "_id" | "patient" | "service" | "priority" | "submittedAt" | "status" | "coverage"> & {
+export type QueueRow = Pick<AuthRequest, "_id" | "recordId" | "patient" | "service" | "priority" | "submittedAt" | "status" | "coverage"> & {
   outcome?: Determination["outcome"];
 };
 
@@ -18,13 +18,35 @@ export async function listRequests(): Promise<QueueRow[]> {
   return results.map(({ doc }) => {
     const r = JSON.parse(doc) as AuthRequest;
     // Only what the table shows goes to the browser.
-    return { _id: r._id, patient: r.patient, coverage: r.coverage, service: r.service, priority: r.priority, submittedAt: r.submittedAt, status: r.status, outcome: r.determination?.outcome };
+    return { _id: r._id, recordId: r.recordId, patient: r.patient, coverage: r.coverage, service: r.service, priority: r.priority, submittedAt: r.submittedAt, status: r.status, outcome: r.determination?.outcome };
   });
 }
 
+/** By request number (PA-1001), as people type it. */
 export async function getRequest(id: string): Promise<AuthRequest | null> {
   const row = await (await db()).prepare("SELECT doc FROM auth_requests WHERE id = ?").bind(id).first<{ doc: string }>();
   return row ? (JSON.parse(row.doc) as AuthRequest) : null;
+}
+
+/** By record ID, as it appears in URLs. */
+export async function getRequestByRecordId(recordId: string): Promise<AuthRequest | null> {
+  const row = await (await db()).prepare("SELECT doc FROM auth_requests WHERE record_id = ?").bind(recordId).first<{ doc: string }>();
+  return row ? (JSON.parse(row.doc) as AuthRequest) : null;
+}
+
+/**
+ * Puts a closed request back in the queue. The old decision moves to history, nothing is deleted.
+ * The WHERE on status makes it a no-op if someone else changed the request in between.
+ */
+export async function reopenRequest(req: AuthRequest) {
+  if (req.status === "pending") return false;
+  // undefined fields are dropped by JSON.stringify, so the old draft and decision leave the document.
+  const doc: AuthRequest = { ...req, status: "pending", draft: undefined, determination: undefined, history: [...(req.history ?? []), req.determination ?? { status: "manual_review" }] };
+  const res = await (await db())
+    .prepare("UPDATE auth_requests SET status = 'pending', doc = ?1 WHERE id = ?2 AND status = ?3")
+    .bind(JSON.stringify(doc), req._id, req.status)
+    .run();
+  return res.meta.changes === 1;
 }
 
 /** Writes the new status into both the column and the JSON document, only if the request is still pending. */

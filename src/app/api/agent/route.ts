@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { respond } from "@/lib/assistant";
-import { getRequest, listRequests, saveDraft } from "@/lib/db";
+import { getRequest, listRequests, reopenRequest, saveDraft } from "@/lib/db";
 import { encodeEvent, type AgentEvent } from "@/lib/events";
 import { configuredWriter } from "@/lib/llm";
 import { getUser } from "@/lib/session";
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const parsed = runAgentInput.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Invalid request body" }, { status: 400 });
 
-  const events = respond(parsed.data, { getRequest, listRequests, writer: configuredWriter() });
+  const events = respond(parsed.data, { getRequest, listRequests, reopenRequest, writer: configuredWriter() });
   const encoder = new TextEncoder();
   const send = (controller: ReadableStreamDefaultController<Uint8Array>, e: AgentEvent) => controller.enqueue(encoder.encode(encodeEvent(e)));
 
@@ -33,7 +33,7 @@ export async function POST(req: Request) {
         if (next.done) return controller.close();
         const e = next.value;
         // The draft is stored on the server, so signing never trusts a draft sent back by the browser.
-        if (e.type === "CUSTOM") await saveDraft(e.value.requestId, { ...e.value.draft, model: e.value.model });
+        if (e.type === "CUSTOM" && e.name === "approval_required") await saveDraft(e.value.requestId, { ...e.value.draft, model: e.value.model });
         send(controller, e);
       } catch (err) {
         console.error("Agent run failed", err);

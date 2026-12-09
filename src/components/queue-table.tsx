@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -13,10 +14,28 @@ import { formatDate, OUTCOME_LABEL, OUTCOME_VARIANT, PRIORITY_LABEL, STATUS_LABE
 type Filter = RequestStatus | "all";
 const FILTERS: Filter[] = ["pending", "decided", "manual_review", "all"];
 
-/** Client Component: search and filter run in the browser, the 120 rows arrive once from the server. */
+const isFilter = (v: string | null): v is Filter => FILTERS.includes(v as Filter);
+
+/**
+ * Client Component: search and filter run in the browser, the 120 rows arrive once from the server.
+ * Both live in the URL (?status=decided&q=knee), so a filtered view can be bookmarked, shared, and survives Back.
+ */
 export function QueueTable({ rows }: { rows: QueueRow[] }) {
-  const [filter, setFilter] = useState<Filter>("pending");
-  const [query, setQuery] = useState("");
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const status = params.get("status");
+  const filter: Filter = isFilter(status) ? status : "pending";
+  // The box keeps its own state so typing stays instant; the URL follows it.
+  const [query, setQuery] = useState(params.get("q") ?? "");
+
+  function setParam(key: "status" | "q", value: string) {
+    const next = new URLSearchParams(params);
+    if (value && !(key === "status" && value === "pending")) next.set(key, value);
+    else next.delete(key);
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: rows.length, pending: 0, decided: 0, manual_review: 0 };
@@ -36,14 +55,17 @@ export function QueueTable({ rows }: { rows: QueueRow[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup type="single" variant="outline" size="sm" aria-label="Filter by status" value={filter} onValueChange={(v) => v && setFilter(v as Filter)}>
+        <ToggleGroup type="single" variant="outline" size="sm" aria-label="Filter by status" value={filter} onValueChange={(v) => v && setParam("status", v)}>
           {FILTERS.map((f) => (
             <ToggleGroupItem key={f} value={f} className="gap-2 px-3">
               {f === "all" ? "All" : STATUS_LABEL[f]} <span className="text-muted-foreground font-mono text-xs tabular-nums">{counts[f]}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <Input type="search" aria-label="Search by patient, request ID or service" placeholder="Search" className="w-60" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Input type="search" aria-label="Search by patient, request ID or service" placeholder="Search" className="w-60" value={query} onChange={(e) => {
+            setQuery(e.target.value);
+            setParam("q", e.target.value.trim());
+          }} />
       </div>
 
       <div className="rounded-xl border bg-card px-2">
@@ -65,7 +87,7 @@ export function QueueTable({ rows }: { rows: QueueRow[] }) {
               <TableRow key={r._id} className="relative">
                 <TableCell className="font-mono text-xs">
                   {/* The link covers the whole row, so the row is clickable but stays one tab stop. */}
-                  <Link href={`/reviews/${r._id}`} className="after:absolute after:inset-0 focus-visible:underline">{r._id}</Link>
+                  <Link href={`/reviews/${r.recordId}`} className="after:absolute after:inset-0 focus-visible:underline">{r._id}</Link>
                 </TableCell>
                 <TableCell className="font-medium">{patientName(r.patient)}</TableCell>
                 <TableCell>{r.service.display}</TableCell>

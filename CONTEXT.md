@@ -3,6 +3,9 @@
 **Request** (prior-authorization request)
 : A provider asks the patient's health plan to approve a service (an MRI, a surgery, a drug) before it happens. It names one patient, one coverage, one service and one diagnosis, plus the clinical information the provider chose to send.
 
+**Request number** and **record ID**
+: The request number (PA-1061) is what people say and type. The record ID is an opaque identifier used only in links. Both point to the same request.
+
 **Reviewer**
 : The person (usually a utilization-review nurse) who decides a request. Only a reviewer can close a request.
 
@@ -32,6 +35,9 @@
 
 **Manual review**
 : The reviewer rejects the draft and takes the case over without the agent. The request leaves the queue with no decision attached.
+
+**Reopen**
+: Putting a closed request back in the queue. Its decision is not erased; it moves to the request's history.
 
 **Queue**
 : All requests, urgent first, then oldest first. A request is **pending** until it is decided or sent to manual review.

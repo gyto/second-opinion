@@ -13,6 +13,11 @@ const rand = () => {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+/** UUID v4 format from the seeded generator, so record IDs (and URLs) are the same after every reseed. */
+const uuid = () =>
+  Array.from({ length: 32 }, (_, i) => (i === 12 ? "4" : i === 16 ? "89ab"[Math.floor(rand() * 4)] : Math.floor(rand() * 16).toString(16)))
+    .join("")
+    .replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, "$1-$2-$3-$4-$5");
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)];
 const int = (min: number, max: number) => min + Math.floor(rand() * (max - min + 1));
 /** Leaves a fact out 15% of the time, so some requests come in incomplete. */
@@ -69,6 +74,7 @@ const rows: AuthRequest[] = Array.from({ length: COUNT }, (_, i) => {
   const id = `PA-${1001 + i}`;
   return {
     _id: id,
+    recordId: uuid(),
     patient: {
       resourceType: "Patient",
       id: `pt-${5001 + i}`,
@@ -92,7 +98,7 @@ const sql = [
   "DELETE FROM auth_requests;",
   ...rows.map(
     (r) =>
-      `INSERT INTO auth_requests (id, status, priority, submitted_at, doc) VALUES (${q(r._id)}, ${q(r.status)}, ${q(r.priority)}, ${q(r.submittedAt)}, ${q(JSON.stringify(r))});`,
+      `INSERT INTO auth_requests (id, record_id, status, priority, submitted_at, doc) VALUES (${q(r._id)}, ${q(r.recordId)}, ${q(r.status)}, ${q(r.priority)}, ${q(r.submittedAt)}, ${q(JSON.stringify(r))});`,
   ),
 ].join("\n");
 writeFileSync("seed.sql", sql + "\n");

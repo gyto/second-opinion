@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getRequest } from "@/lib/db";
+import { getRequestByRecordId } from "@/lib/db";
 import { patientName, type AuthRequest, type ClinicalFacts } from "@/lib/domain";
 import { age, formatDate, OUTCOME_LABEL, OUTCOME_VARIANT, PRIORITY_LABEL, STATUS_LABEL } from "@/lib/labels";
 
 export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): Promise<Metadata> {
-  return { title: (await params).id };
+  return { title: (await getRequestByRecordId((await params).id))?._id ?? "Not found" };
 }
 
 const FACT_LABEL: Record<keyof ClinicalFacts, string> = {
@@ -28,7 +28,7 @@ const show = (v: unknown) => (typeof v === "boolean" ? (v ? "Yes" : "No") : Stri
 /** Server Component: request details render on the server; only the agent panel is interactive. */
 export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">) {
   const { id } = await params;
-  const req = await getRequest(id);
+  const req = await getRequestByRecordId(id); // the URL carries the record ID, not the request number
   if (!req) notFound();
 
   return (
@@ -50,6 +50,7 @@ export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">)
             </CardHeader>
             <CardContent>
               <Button asChild><Link href={`/?review=${req._id}`}>Review with the assistant</Link></Button>
+              <History req={req} />
             </CardContent>
           </Card>
         ) : (
@@ -99,6 +100,22 @@ function RequestDetails({ req }: { req: AuthRequest }) {
   );
 }
 
+function History({ req }: { req: AuthRequest }) {
+  if (!req.history?.length) return null;
+  return (
+    <div className="mt-4 border-t pt-4">
+      <h3 className="mb-2 text-sm font-medium">Earlier decisions</h3>
+      <ul className="space-y-1 text-sm">
+        {req.history.map((h, i) => (
+          <li key={i} className="text-muted-foreground">
+            {"outcome" in h ? `${OUTCOME_LABEL[h.outcome]}, signed by ${h.signedBy}, ${formatDate(h.signedAt)} UTC` : "Sent to manual review"}, then reopened
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function ClosedSummary({ req }: { req: AuthRequest }) {
   const d = req.determination;
   return (
@@ -107,16 +124,25 @@ function ClosedSummary({ req }: { req: AuthRequest }) {
         <CardTitle>{d ? "Signed decision" : "Sent to manual review"}</CardTitle>
         <CardDescription>{d ? `Signed by ${d.signedBy}, ${formatDate(d.signedAt)} UTC` : "The reviewer rejected the AI draft and took the case over."}</CardDescription>
       </CardHeader>
-      {d && (
-        <CardContent className="space-y-3 text-sm">
-          <div className="flex flex-wrap gap-2">
-            <Badge variant={OUTCOME_VARIANT[d.outcome]}>{OUTCOME_LABEL[d.outcome]}</Badge>
-            <Badge variant="outline">{d.editedDraft ? "Reviewer edited the AI draft" : "AI draft signed as written"}</Badge>
-          </div>
-          <p>{d.rationale}</p>
-          <p className="text-muted-foreground text-xs">Draft written by {d.model}. AI recommended: {OUTCOME_LABEL[d.draft.outcome]}.</p>
-        </CardContent>
-      )}
+      <CardContent className="space-y-3 text-sm">
+        {d && (
+          <>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant={OUTCOME_VARIANT[d.outcome]}>{OUTCOME_LABEL[d.outcome]}</Badge>
+              <Badge variant="outline">{d.editedDraft ? "Reviewer edited the AI draft" : "AI draft signed as written"}</Badge>
+            </div>
+            <p>{d.rationale}</p>
+            <p className="text-muted-foreground text-xs">Draft written by {d.model}. AI recommended: {OUTCOME_LABEL[d.draft.outcome]}.</p>
+          </>
+        )}
+        <div className="border-t pt-4">
+          <Button asChild variant="outline">
+            <Link href={`/?ask=${req._id}`}>Ask in chat</Link>
+          </Button>
+          <p className="text-muted-foreground mt-2 text-xs">Explain the decision, draft a letter to the provider, or reopen the request</p>
+        </div>
+        <History req={req} />
+      </CardContent>
     </Card>
   );
 }

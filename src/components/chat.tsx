@@ -141,7 +141,7 @@ export function Chat({ initialPrompt = "", autoSend = false }: { initialPrompt?:
                 </Avatar>
               )}
               <div className="min-w-0 max-w-[85%] flex-1">
-                <Item item={item} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
+                <Item item={item} running={state.running} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
               </div>
             </div>
           ),
@@ -189,7 +189,7 @@ export function Chat({ initialPrompt = "", autoSend = false }: { initialPrompt?:
 
 type Approval = Extract<ChatItem, { kind: "approval" }>;
 
-function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: string) => void; onClosed: (a: Approval, c: Closed) => void }) {
+function Item({ item, running, onPrompt, onClosed }: { item: ChatItem; running: boolean; onPrompt: (t: string) => void; onClosed: (a: Approval, c: Closed) => void }) {
   switch (item.kind) {
     case "user":
       return null; // rendered on the right by Chat
@@ -225,7 +225,10 @@ function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: stri
       );
     case "approval":
       return item.status === "open" ? (
-        <ApprovalForm requestId={item.requestId} runId={item.runId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} />
+        // Regenerate runs the review again: the criteria come out the same, the model writes a new rationale.
+        <ApprovalForm requestId={item.requestId} runId={item.runId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} onRegenerate={running ? undefined : () => onPrompt(`Regenerate the draft for ${item.requestId}`)} />
+      ) : item.status === "replaced" ? (
+        <p className="text-muted-foreground text-sm">Draft for {item.requestId} replaced by a new one below.</p>
       ) : (
         // Signature detail: a signed case reads like a signed form, an ink rule under the decision.
         <p className="flex w-fit items-center gap-3 border-b border-primary/40 pb-1 text-sm">

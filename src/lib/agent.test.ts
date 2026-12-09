@@ -120,6 +120,14 @@ describe("assistant turn + chat reducer", () => {
     expect(toMessages(state).map((m) => m.role)).toEqual(["user", "assistant", "assistant"]);
   });
 
+  it("regenerating replaces the open card, so only the newest draft can be signed", async () => {
+    const run = (s: ReturnType<typeof chatReducer>, events: AgentEvent[]) => events.reduce((st, event) => chatReducer(st, { type: "event", event }), s);
+    let state = run(initialChat, await turn("review PA-1001"));
+    state = run(state, await turn("Regenerate the draft for PA-1001"));
+    const cards = state.items.filter((i) => i.kind === "approval");
+    expect(cards.map((c) => c.kind === "approval" && c.status)).toEqual(["replaced", "open"]);
+  });
+
   it("'next' picks the first pending request", async () => {
     expect(say(await turn("next urgent one"))).toMatch(/Reviewing PA-1001/);
   });

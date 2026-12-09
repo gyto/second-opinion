@@ -6,7 +6,7 @@ export type ChatItem =
   | { kind: "assistant"; id: string; text: string; error?: boolean }
   | { kind: "tool"; id: string; name: ToolName; args: string; result?: string }
   | { kind: "suggestions"; id: string; options: { label: string; prompt: string; hint?: string }[] }
-  | { kind: "approval"; id: string; requestId: string; runId: string; draft: Draft; model: string; status: "open" | "signed" | "rejected"; outcome?: Outcome };
+  | { kind: "approval"; id: string; requestId: string; runId: string; draft: Draft; model: string; status: "open" | "signed" | "rejected" | "replaced"; outcome?: Outcome };
 
 export type ChatState = { items: ChatItem[]; running: boolean };
 
@@ -59,7 +59,14 @@ function applyEvent(state: ChatState, e: AgentEvent): ChatState {
       return { ...state, items: patch(items, e.toolCallId, (i) => (i.kind === "tool" ? { ...i, result: e.content } : i)) };
     case "CUSTOM":
       if (e.name === "suggestions") return { ...state, items: [...items, { kind: "suggestions", id: `suggest_${items.length}`, options: e.value.options }] };
-      return { ...state, items: [...items, { kind: "approval", id: `approval_${e.value.requestId}_${items.length}`, ...e.value, status: "open" }] };
+      // A new draft for the same request replaces the open card: only the latest draft can be signed.
+      return {
+        ...state,
+        items: [
+          ...items.map((i) => (i.kind === "approval" && i.status === "open" && i.requestId === e.value.requestId ? { ...i, status: "replaced" as const } : i)),
+          { kind: "approval", id: `approval_${e.value.requestId}_${items.length}`, ...e.value, status: "open" },
+        ],
+      };
     case "RUN_ERROR":
       return { items: [...items, { kind: "assistant", id: `err_${items.length}`, text: e.message, error: true }], running: false };
     case "RUN_FINISHED":

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { RotateCcw } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { rejectDraft, signDecision } from "@/app/actions";
@@ -17,7 +18,7 @@ import { signSchema, type SignInput } from "@/lib/sign-schema";
 /** Human-in-the-loop step: the reviewer signs the draft as is, edits it first, or rejects it. */
 export type Closed = { status: "signed"; outcome: Outcome; edited: boolean } | { status: "rejected" };
 
-export function ApprovalForm({ requestId, runId, draft, model, onClosed }: { requestId: string; runId: string; draft: Draft; model: string; onClosed: (c: Closed) => void }) {
+export function ApprovalForm({ requestId, runId, draft, model, onClosed, onRegenerate }: { requestId: string; runId: string; draft: Draft; model: string; onClosed: (c: Closed) => void; onRegenerate?: () => void }) {
   const [serverError, setServerError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const form = useForm<SignInput>({
@@ -85,6 +86,11 @@ export function ApprovalForm({ requestId, runId, draft, model, onClosed }: { req
       <div className="flex flex-wrap items-center gap-2 border-t pt-4">
         <Button type="submit" disabled={pending}>{isDirty ? "Sign edited decision" : "Sign and submit"}</Button>
         <Button type="button" variant="ghost" disabled={pending} onClick={reject}>Reject draft</Button>
+        {onRegenerate && (
+          <Button type="button" variant="ghost" disabled={pending} onClick={onRegenerate}>
+            <RotateCcw aria-hidden /> Regenerate
+          </Button>
+        )}
         <span className="text-muted-foreground ml-auto text-xs">Nothing is sent until you sign</span>
       </div>
     </form>

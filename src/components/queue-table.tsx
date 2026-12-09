@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { QueueRow } from "@/lib/db";
@@ -36,17 +36,17 @@ export function QueueTable({ rows }: { rows: QueueRow[] }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+        <ToggleGroup type="single" variant="outline" size="sm" aria-label="Filter by status" value={filter} onValueChange={(v) => v && setFilter(v as Filter)}>
           {FILTERS.map((f) => (
-            <Button key={f} size="sm" variant={filter === f ? "default" : "outline"} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-              {f === "all" ? "All" : STATUS_LABEL[f]} <span className="opacity-70">{counts[f]}</span>
-            </Button>
+            <ToggleGroupItem key={f} value={f} className="gap-2 px-3">
+              {f === "all" ? "All" : STATUS_LABEL[f]} <span className="text-muted-foreground font-mono text-xs tabular-nums">{counts[f]}</span>
+            </ToggleGroupItem>
           ))}
-        </div>
-        <Input type="search" aria-label="Search by patient, request ID or service" placeholder="Search patient, ID or service" className="max-w-xs" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </ToggleGroup>
+        <Input type="search" aria-label="Search by patient, request ID or service" placeholder="Search" className="w-60" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
-      <div className="rounded-xl border bg-card">
+      <div className="rounded-xl border bg-card px-2">
         <Table>
           <TableCaption className="sr-only">Prior-authorization requests</TableCaption>
           <TableHeader>
@@ -71,11 +71,11 @@ export function QueueTable({ rows }: { rows: QueueRow[] }) {
                 <TableCell>{r.service.display}</TableCell>
                 <TableCell className="text-muted-foreground">{r.coverage.payor}</TableCell>
                 <TableCell>
-                  <Badge variant={r.priority === "urgent" ? "destructive" : "secondary"}>{PRIORITY_LABEL[r.priority]}</Badge>
+                  {r.priority === "urgent" ? <span className="text-destructive font-medium">{PRIORITY_LABEL.urgent}</span> : <span className="text-muted-foreground">{PRIORITY_LABEL.routine}</span>}
                 </TableCell>
-                <TableCell className="text-muted-foreground">{formatDate(r.submittedAt)}</TableCell>
+                <TableCell className="text-muted-foreground tabular-nums">{formatDate(r.submittedAt)}</TableCell>
                 <TableCell>
-                  {r.outcome ? <Badge variant={OUTCOME_VARIANT[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Badge> : <Badge variant="outline">{STATUS_LABEL[r.status]}</Badge>}
+                  {r.outcome ? <Badge variant={OUTCOME_VARIANT[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Badge> : <span className="text-muted-foreground">{STATUS_LABEL[r.status]}</span>}
                 </TableCell>
               </TableRow>
             ))}

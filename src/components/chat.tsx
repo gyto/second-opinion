@@ -7,7 +7,8 @@ import { ApprovalForm, type Closed } from "@/components/approval-form";
 import { StepItem } from "@/components/tool-step";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { chatReducer, initialChat, openApproval, toMessages, type ChatItem } from "@/lib/chat-state";
 import { readEvents } from "@/lib/events";
 import { OUTCOME_LABEL, OUTCOME_VARIANT } from "@/lib/labels";
@@ -79,8 +80,8 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
       <div role="log" aria-label="Conversation" aria-relevant="additions" className="mx-auto w-full max-w-3xl flex-1 space-y-4 overflow-y-auto pb-6">
         {state.items.length === 0 && (
           <div className="mx-auto mt-16 max-w-md text-center">
-            <h1 className="text-2xl font-semibold tracking-tight">What should we review?</h1>
-            <p className="text-muted-foreground mt-2 text-sm">I check prior-authorization requests against coverage policy and draft a decision. Nothing is sent until you sign it.</p>
+            <h1 className="text-3xl font-medium">What should we review</h1>
+            <p className="text-muted-foreground mt-3 text-[15px]">I check prior-authorization requests against their coverage policy and draft a decision. Nothing is sent until you sign it.</p>
             <div className="mt-6 flex flex-wrap justify-center gap-2">
               {SUGGESTIONS.map((s) => (
                 <Button key={s} variant="outline" size="sm" onClick={() => send(s)}>{s}</Button>
@@ -91,7 +92,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
         {state.items.map((item) => (
           <Item key={item.id} item={item} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
         ))}
-        {state.running && <p className="text-muted-foreground text-sm" role="status">Working…</p>}
+        {state.running && <p className="text-muted-foreground text-sm" role="status">Working</p>}
         <div ref={endRef} />
       </div>
 
@@ -109,7 +110,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
           value={draft}
           autoFocus
           placeholder={pendingApproval ? 'Type "approve" or "reject", or use the card above' : 'Ask me to "review the next urgent request"'}
-          className="min-h-14 resize-none pr-14 shadow-sm"
+          className="min-h-14 resize-none rounded-xl bg-card pr-14 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -137,18 +138,26 @@ type Approval = Extract<ChatItem, { kind: "approval" }>;
 function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: string) => void; onClosed: (a: Approval, c: Closed) => void }) {
   switch (item.kind) {
     case "user":
-      return <p className="ml-auto w-fit max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{item.text}</p>;
+      return <p className="ml-auto w-fit max-w-[80%] rounded-xl bg-secondary px-4 py-2 text-sm">{item.text}</p>;
     case "assistant":
-      return <p className={`max-w-[85%] text-sm leading-relaxed ${item.error ? "text-destructive" : ""}`}>{item.text}</p>;
+      return item.error ? (
+        <Alert variant="destructive" className="max-w-2xl">
+          <AlertDescription>{item.text}</AlertDescription>
+        </Alert>
+      ) : (
+        <p className="max-w-[85%] text-[15px] leading-relaxed">{item.text}</p>
+      );
     case "tool":
       return <div className="max-w-2xl"><StepItem step={item} onPrompt={onPrompt} /></div>;
     case "approval":
       return item.status === "open" ? (
         <div className="max-w-2xl"><ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} /></div>
       ) : (
-        <p className="flex items-center gap-2 text-sm">
-          <span className="font-mono text-xs">{item.requestId}</span>
+        // Signature detail: a signed case reads like a signed form, an ink rule under the decision.
+        <p className="flex w-fit items-center gap-3 border-b border-primary/40 pb-1 text-sm">
+          <span className="text-muted-foreground font-mono text-xs">{item.requestId}</span>
           {item.outcome ? <Badge variant={OUTCOME_VARIANT[item.outcome]}>{OUTCOME_LABEL[item.outcome]}</Badge> : <Badge variant="outline">Manual review</Badge>}
+          <span className="text-muted-foreground text-xs">{item.outcome ? "Signed" : "Draft rejected"}</span>
         </p>
       );
   }

@@ -68,7 +68,7 @@ Leave `LLM_PROVIDER` empty to use the scripted agent. If the model is unreachabl
 
 ### Microsoft Entra ID sign-in (optional)
 
-1. [Entra admin center](https://entra.microsoft.com) → App registrations → New registration. Supported accounts: this directory only. Redirect URI: **Web**, `http://localhost:3000/api/auth/callback`.
+1. [Entra admin center](https://entra.microsoft.com) → App registrations → New registration. Supported accounts: this directory only. Redirect URI: **Web**, `http://localhost:3000/api/auth/callback`. Then, under Authentication, add `http://localhost:3000/` as a second Web redirect URI: Microsoft only sends you back after sign-out to an address on this list.
 2. Certificates & secrets → New client secret.
 3. In `.env.local` set `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and `SESSION_SECRET` (`openssl rand -base64 32`).
 
@@ -85,7 +85,7 @@ npx wrangler secret put ENTRA_TENANT_ID        # and ENTRA_CLIENT_ID, ENTRA_CLIE
 yarn deploy
 ```
 
-Deployed, the app uses Workers AI (`LLM_PROVIDER=workers-ai` in `wrangler.jsonc`). Add `https://<your-domain>/api/auth/callback` as a second redirect URI in the Entra app. `yarn preview` runs the production build locally in the Workers runtime.
+Deployed, the app uses Workers AI (`LLM_PROVIDER=workers-ai` in `wrangler.jsonc`). Add `https://<your-domain>/api/auth/callback` and `https://<your-domain>/` as redirect URIs in the Entra app. `yarn preview` runs the production build locally in the Workers runtime.
 
 ## Tests
 

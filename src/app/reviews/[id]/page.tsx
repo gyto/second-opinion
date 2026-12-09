@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ReviewPanel } from "@/components/review-panel";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRequest } from "@/lib/db";
@@ -34,7 +34,7 @@ export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">)
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/" className="text-muted-foreground text-sm hover:underline">← Queue</Link>
+        <Link href="/queue" className="text-muted-foreground text-sm hover:underline">← Queue</Link>
         <h1 className="text-2xl font-semibold tracking-tight">{req._id}</h1>
         <Badge variant={req.priority === "urgent" ? "destructive" : "secondary"}>{PRIORITY_LABEL[req.priority]}</Badge>
         <Badge variant="outline">{STATUS_LABEL[req.status]}</Badge>
@@ -42,7 +42,19 @@ export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">)
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <RequestDetails req={req} />
-        {req.status === "pending" ? <ReviewPanel requestId={req._id} /> : <ClosedSummary req={req} />}
+        {req.status === "pending" ? (
+          <Card className="h-fit">
+            <CardHeader>
+              <CardTitle>Not reviewed yet</CardTitle>
+              <CardDescription>The assistant checks this request against its coverage policy and drafts a decision for you to sign.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild><Link href={`/?review=${req._id}`}>Review with the assistant</Link></Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <ClosedSummary req={req} />
+        )}
       </div>
     </div>
   );

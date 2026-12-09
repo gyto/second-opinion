@@ -15,6 +15,9 @@
 **Outcome**
 : What a decision says: **approve**, **pend** (ask the provider for missing records, decide later), or **deny**. A denial always needs a physician reviewer's confirmation.
 
+**Assistant**
+: The conversation the reviewer works in. The reviewer asks; the assistant looks things up, runs reviews, and asks the reviewer to sign.
+
 **Agent run**
 : One pass of the AI agent over one request. It reads the request, finds the policy, checks each criterion, and writes a draft. It never closes a request.
 

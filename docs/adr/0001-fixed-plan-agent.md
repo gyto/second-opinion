@@ -8,6 +8,8 @@ A review agent could let the model choose which tools to call and decide the out
 ## Decision
 The agent runs the same four tools in order (`get_request`, `get_coverage_policy`, `check_criteria`, `draft_determination`). Criteria are checked by plain TypeScript functions. The model (local Ollama, Cloudflare Workers AI, or none) only writes the rationale text, and is told not to change the outcome. Every run ends by asking a human to sign.
 
+In the chat, what the reviewer asked for (a request ID, "next", "show the queue") is read from keywords, not by the model, for the same reason.
+
 ## Consequences
 - Outcomes are deterministic and unit-tested; the model can be swapped or be offline (a template rationale is used) without changing any decision.
 - The agent cannot handle requests outside the known policies; those go to manual review.

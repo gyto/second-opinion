@@ -12,6 +12,7 @@ export const STATUS_LABEL: Record<RequestStatus, string> = { pending: "Pending",
 export const PRIORITY_LABEL: Record<Priority, string> = { urgent: "Urgent", routine: "Routine" };
 
 export const TOOL_LABEL: Record<ToolName, string> = {
+  list_queue: "Look at the queue",
   get_request: "Read the request",
   get_coverage_policy: "Find the coverage policy",
   check_criteria: "Check each criterion",

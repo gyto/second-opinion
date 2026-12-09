@@ -15,11 +15,18 @@ export type AgentEvent =
   | { type: "TEXT_MESSAGE_CONTENT"; messageId: string; delta: string }
   | { type: "TEXT_MESSAGE_END"; messageId: string }
   // Human-in-the-loop: the run stops here and waits for a person to sign.
-  | { type: "CUSTOM"; name: "approval_required"; value: { draft: Draft; model: string } }
+  | { type: "CUSTOM"; name: "approval_required"; value: { requestId: string; draft: Draft; model: string } }
   | { type: "RUN_FINISHED"; threadId: string; runId: string }
   | { type: "RUN_ERROR"; message: string };
 
-export type ToolName = "get_request" | "get_coverage_policy" | "check_criteria" | "draft_determination";
+export type ToolName = "list_queue" | "get_request" | "get_coverage_policy" | "check_criteria" | "draft_determination";
+
+/** What the browser sends to start a run (AG-UI RunAgentInput, trimmed). */
+export type RunAgentInput = {
+  threadId: string;
+  runId: string;
+  messages: { id: string; role: "user" | "assistant"; content: string }[];
+};
 
 /** One SSE frame: `data: <json>` followed by a blank line. */
 export const encodeEvent = (e: AgentEvent) => `data: ${JSON.stringify(e)}\n\n`;

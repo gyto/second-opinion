@@ -22,16 +22,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <header className="border-b bg-card">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
-            <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-              <span aria-hidden className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground">2°</span>
-              Second Opinion
-            </Link>
+            <nav aria-label="Main" className="flex items-center gap-6">
+              <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+                <span aria-hidden className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground">2°</span>
+                Second Opinion
+              </Link>
+              <Link href="/" className="text-muted-foreground text-sm hover:text-foreground">Assistant</Link>
+              <Link href="/queue" className="text-muted-foreground text-sm hover:text-foreground">Queue</Link>
+            </nav>
             <Suspense fallback={null}>
               <UserMenu />
             </Suspense>
           </div>
         </header>
-        <main id="main" className="mx-auto max-w-6xl px-4 py-8">
+        <main id="main" className="mx-auto max-w-6xl px-4 py-6">
           {children}
         </main>
       </body>

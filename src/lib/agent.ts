@@ -23,28 +23,15 @@ export function templateRationale(req: AuthRequest, policy: Policy, criteria: Cr
   }
 }
 
-type Options = { writer: Writer | null; stepDelayMs?: number; runId?: string };
+type Options = { writer: Writer | null; stepDelayMs?: number; runId: string };
 
 /**
  * The review agent. A fixed plan of four tool calls: the criteria check is plain code,
  * so the outcome is repeatable; the model only writes the explanation.
- * Yields AG-UI events and always ends by asking a person to sign.
+ * Yields AG-UI events (inside a run started by the caller) and always ends by asking a person to sign.
  */
-export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, runId = crypto.randomUUID() }: Options): AsyncGenerator<AgentEvent> {
-  const threadId = req._id;
-  let n = 0;
-  const pause = () => (stepDelayMs ? new Promise((r) => setTimeout(r, stepDelayMs)) : Promise.resolve());
-
-  async function* tool(name: ToolName, args: object, result: () => unknown): AsyncGenerator<AgentEvent> {
-    const toolCallId = `call_${++n}`;
-    yield { type: "TOOL_CALL_START", toolCallId, toolCallName: name };
-    yield { type: "TOOL_CALL_ARGS", toolCallId, delta: JSON.stringify(args) };
-    yield { type: "TOOL_CALL_END", toolCallId };
-    await pause();
-    yield { type: "TOOL_CALL_RESULT", toolCallId, messageId: `${toolCallId}_result`, content: JSON.stringify(result()) };
-  }
-
-  yield { type: "RUN_STARTED", threadId, runId };
+export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, runId }: Options): AsyncGenerator<AgentEvent> {
+  const tool = toolCaller(runId, stepDelayMs);
 
   yield* tool("get_request", { id: req._id }, () => ({
     patient: patientName(req.patient),
@@ -55,7 +42,7 @@ export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, 
 
   const policy = findPolicy(req.service.code);
   if (!policy) {
-    yield { type: "RUN_ERROR", message: `No coverage policy for service ${req.service.code}. Send to manual review.` };
+    yield* say(runId, `There is no coverage policy for ${req.service.display} (${req.service.code}), so I can't draft a decision. Please review this one manually.`);
     return;
   }
   yield* tool("get_coverage_policy", { serviceCode: req.service.code }, () => ({ id: policy.id, title: policy.title, criteria: policy.criteria.map((c) => c.text) }));
@@ -69,7 +56,7 @@ export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, 
   const fallback = templateRationale(req, policy, criteria, outcome);
   const prompt = JSON.stringify({ recommendedOutcome: OUTCOME_WORDS[outcome], policy: policy.title, service: req.service.display, diagnosis: req.diagnosis.display, requestedBy: req.requestedBy, criteria });
 
-  const messageId = `msg_${runId}`;
+  const messageId = `${runId}_rationale`;
   yield { type: "TEXT_MESSAGE_START", messageId, role: "assistant" };
   let rationale = "";
   let model = (writer ?? scripted(fallback)).model;
@@ -91,6 +78,27 @@ export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, 
   yield { type: "TEXT_MESSAGE_END", messageId };
 
   const draft: Draft = { outcome, criteria, rationale: rationale.trim() };
-  yield { type: "CUSTOM", name: "approval_required", value: { draft, model } };
-  yield { type: "RUN_FINISHED", threadId, runId };
+  yield { type: "CUSTOM", name: "approval_required", value: { requestId: req._id, draft, model } };
+}
+
+/** Emits one tool call as AG-UI events: start, arguments, end, then the result. Ids are unique per run. */
+export function toolCaller(runId: string, stepDelayMs: number) {
+  let n = 0;
+  return async function* tool(name: ToolName, args: object, result: () => unknown | Promise<unknown>): AsyncGenerator<AgentEvent> {
+    const toolCallId = `${runId}_call_${++n}`;
+    yield { type: "TOOL_CALL_START", toolCallId, toolCallName: name };
+    yield { type: "TOOL_CALL_ARGS", toolCallId, delta: JSON.stringify(args) };
+    yield { type: "TOOL_CALL_END", toolCallId };
+    if (stepDelayMs) await new Promise((r) => setTimeout(r, stepDelayMs));
+    yield { type: "TOOL_CALL_RESULT", toolCallId, messageId: `${toolCallId}_result`, content: JSON.stringify(await result()) };
+  };
+}
+
+let said = 0;
+/** A short assistant message, sent as one AG-UI text message. */
+export async function* say(runId: string, text: string): AsyncGenerator<AgentEvent> {
+  const messageId = `${runId}_msg_${++said}`;
+  yield { type: "TEXT_MESSAGE_START", messageId, role: "assistant" };
+  yield { type: "TEXT_MESSAGE_CONTENT", messageId, delta: text };
+  yield { type: "TEXT_MESSAGE_END", messageId };
 }

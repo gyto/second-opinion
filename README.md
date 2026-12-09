@@ -2,13 +2,15 @@
 
 An AI-assisted review queue for prior-authorization requests, where **nothing is decided without a human signature**.
 
-A reviewer opens a request from the queue. An agent streams its work live: it reads the request, finds the coverage policy, checks each criterion (met, not met, or missing information), and drafts a decision with a written rationale. Then it stops. The reviewer signs the draft as written, edits it first, or rejects it and reviews the case by hand. Every decision records who signed, which model drafted it, and whether the draft was changed.
+The main screen is a conversation with an assistant. Ask it to "show the queue", "review the next urgent request" or "review PA-1003". The agent streams its work into the conversation: it reads the request, finds the coverage policy, checks each criterion (met, not met, or missing information), and drafts a decision with a written rationale. Then it stops and puts a sign-off card in the conversation. The reviewer signs the draft as written, edits it first, or rejects it and reviews the case by hand, with the card's buttons or by typing "approve" or "reject". Every decision records who signed, which model drafted it, and whether the draft was changed.
+
+A separate Queue page lists every request with filters and search.
 
 All patients and requests are generated test data.
 
 ## Features
 
-- **Live agent stream.** The server streams [AG-UI](https://docs.ag-ui.com) events over Server-Sent Events; each tool call appears as a step card as it happens, and the rationale types itself out.
+- **Agent chat, AG-UI style.** The browser POSTs the conversation to `/api/agent`; the server answers with [AG-UI](https://docs.ag-ui.com) events over Server-Sent Events. Each tool call appears in the conversation as it happens, and the rationale types itself out.
 - **Human in the loop.** The run always ends with a sign-off form (React Hook Form + Zod, validated again on the server).
 - **Repeatable outcomes.** Criteria are checked by code; the language model only writes the explanation (see [ADR 1](docs/adr/0001-fixed-plan-agent.md)).
 - **Any model.** A local model through [Ollama](https://ollama.com), Cloudflare Workers AI when deployed, or a scripted agent with no model at all.
@@ -24,7 +26,8 @@ sequenceDiagram
   participant N as Next.js (BFF on Workers)
   participant D as D1
   participant M as Model (Ollama / Workers AI)
-  B->>N: POST /api/reviews/PA-1001/run
+  B->>N: POST /api/agent {threadId, runId, messages: "review PA-1001"}
+  N-->>B: RUN_STARTED
   N->>D: load request
   loop four tools
     N-->>B: TOOL_CALL_START / ARGS / END / RESULT
@@ -33,8 +36,8 @@ sequenceDiagram
   M-->>N: tokens
   N-->>B: TEXT_MESSAGE_CONTENT (streamed)
   N->>D: save draft
-  N-->>B: CUSTOM approval_required, RUN_FINISHED
-  B->>N: Server Action signDecision
+  N-->>B: CUSTOM approval_required (sign-off card), RUN_FINISHED
+  B->>N: Server Action signDecision (card button or typed "approve")
   N->>D: close request with the signed decision
 ```
 
@@ -83,22 +86,24 @@ Deployed, the app uses Workers AI (`LLM_PROVIDER=workers-ai` in `wrangler.jsonc`
 
 ```bash
 npm test          # Vitest + React Testing Library: agent, SSE parser, reducer, sign-off form
-npm run e2e       # Playwright: queue → run the agent → sign (demo mode, scripted agent)
+npm run e2e       # Playwright: chat → review → sign or reject (demo mode, scripted agent)
 ```
 
 ## Where things are
 
 | Path | What |
 | --- | --- |
-| `src/app/page.tsx` | Queue page (Server Component, streams the table in with Suspense) |
-| `src/components/queue-table.tsx` | Filter and search (Client Component) |
-| `src/app/reviews/[id]/page.tsx` | Review page; `loading.tsx` skeleton, `actions.ts` Server Actions |
-| `src/components/review-panel.tsx` | Reads the event stream, renders steps (generative UI) |
-| `src/components/approval-form.tsx` | Sign, edit or reject (React Hook Form + Zod) |
-| `src/app/api/reviews/[id]/run/route.ts` | SSE endpoint (Route Handler) |
+| `src/app/page.tsx`, `src/components/chat.tsx` | Assistant screen: conversation, message box, Stop button |
+| `src/lib/chat-state.ts` | Reducer from AG-UI events to conversation items |
+| `src/components/tool-step.tsx` | Tool calls in the conversation, one view per tool (generative UI) |
+| `src/components/approval-form.tsx` | Sign-off card: sign, edit or reject (React Hook Form + Zod) |
+| `src/app/actions.ts` | Server Actions that sign or reject |
+| `src/app/api/agent/route.ts` | AG-UI endpoint: validates the input, streams SSE (Route Handler) |
+| `src/lib/assistant.ts` | One assistant turn: works out what was asked, then acts |
+| `src/app/queue/page.tsx`, `src/components/queue-table.tsx` | Queue page (Server Component + Suspense) with filter and search |
+| `src/app/reviews/[id]/page.tsx` | Request details and its signed decision; `loading.tsx` skeleton |
 | `src/lib/agent.ts` | The agent: four tools, then a draft |
 | `src/lib/events.ts` | AG-UI event types (discriminated union), SSE encode and parse |
-| `src/lib/review-state.ts` | Reducer from events to screen state |
 | `src/lib/llm.ts` | Ollama, Workers AI and scripted writers |
 | `src/lib/policies.ts` | Coverage policies and criteria checks |
 | `src/lib/domain.ts` | FHIR-shaped types |

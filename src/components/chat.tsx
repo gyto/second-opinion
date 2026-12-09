@@ -74,8 +74,9 @@ export function Chat({ initialPrompt = "", autoSend = false }: { initialPrompt?:
     setDraft("");
 
     // While a sign-off card is open, a typed "sign" or "reject" answers it ("approve" would be ambiguous: the draft may be a denial).
-    if (pendingApproval && /^(sign|yes)\b/i.test(text)) return quickClose(text, "sign");
-    if (pendingApproval && /^reject\b/i.test(text)) return quickClose(text, "reject");
+    // The whole message must be the command: "yes, but explain first" must not sign a decision.
+    if (pendingApproval && /^sign( it)?[.!]?$/i.test(text)) return quickClose(text, "sign");
+    if (pendingApproval && /^reject( it)?[.!]?$/i.test(text)) return quickClose(text, "reject");
 
     const id = crypto.randomUUID();
     dispatch({ type: "send", id, text });
@@ -101,7 +102,7 @@ export function Chat({ initialPrompt = "", autoSend = false }: { initialPrompt?:
   async function quickClose(text: string, how: "sign" | "reject") {
     const a = pendingApproval!;
     dispatch({ type: "send", id: crypto.randomUUID(), text });
-    const result = how === "sign" ? await signDecision(a.requestId, { outcome: a.draft.outcome, rationale: a.draft.rationale }) : await rejectDraft(a.requestId);
+    const result = how === "sign" ? await signDecision(a.requestId, a.runId, { outcome: a.draft.outcome, rationale: a.draft.rationale }) : await rejectDraft(a.requestId);
     if (!result.ok) return dispatch({ type: "fail", message: result.error });
     const closed: Closed = how === "sign" ? { status: "signed", outcome: a.draft.outcome, edited: false } : { status: "rejected" };
     dispatch({ type: "closed", approvalId: a.id, ...closed, note: closedNote(a.requestId, closed) });
@@ -224,7 +225,7 @@ function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: stri
       );
     case "approval":
       return item.status === "open" ? (
-        <ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} />
+        <ApprovalForm requestId={item.requestId} runId={item.runId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} />
       ) : (
         // Signature detail: a signed case reads like a signed form, an ink rule under the decision.
         <p className="flex w-fit items-center gap-3 border-b border-primary/40 pb-1 text-sm">

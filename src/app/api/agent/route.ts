@@ -33,7 +33,7 @@ export async function POST(req: Request) {
         if (next.done) return controller.close();
         const e = next.value;
         // The draft is stored on the server, so signing never trusts a draft sent back by the browser.
-        if (e.type === "CUSTOM" && e.name === "approval_required") await saveDraft(e.value.requestId, { ...e.value.draft, model: e.value.model });
+        if (e.type === "CUSTOM" && e.name === "approval_required") await saveDraft(e.value.requestId, { ...e.value.draft, model: e.value.model, runId: e.value.runId });
         send(controller, e);
       } catch (err) {
         console.error("Agent run failed", err);

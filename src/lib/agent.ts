@@ -15,7 +15,7 @@ export function templateRationale(req: AuthRequest, policy: Policy, criteria: Cr
   const list = (r: CriterionResult["result"]) => criteria.filter((c) => c.result === r).map((c) => c.evidence);
   switch (outcome) {
     case "approve":
-      return `All ${criteria.length} criteria of the "${policy.title}" policy are documented and met (${list("met").join("; ")}). The request for ${req.service.display} is consistent with the policy. Recommend approval.`;
+      return `${criteria.length === 1 ? "The one criterion" : `All ${criteria.length} criteria`} of the "${policy.title}" policy ${criteria.length === 1 ? "is" : "are"} documented and met (${list("met").join("; ")}). The request for ${req.service.display} is consistent with the policy. Recommend approval.`;
     case "pend":
       return `The request cannot be decided yet: ${list("missing").join("; ")}. Recommend pending the request and asking ${req.requestedBy} for the missing records before a decision.`;
     case "deny":

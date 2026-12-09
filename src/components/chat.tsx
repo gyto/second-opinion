@@ -1,0 +1,155 @@
+"use client";
+
+import { useEffect, useReducer, useRef, useState } from "react";
+import { ArrowUp, Square } from "lucide-react";
+import { signDecision, rejectDraft } from "@/app/actions";
+import { ApprovalForm, type Closed } from "@/components/approval-form";
+import { StepItem } from "@/components/tool-step";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
+import { chatReducer, initialChat, openApproval, toMessages, type ChatItem } from "@/lib/chat-state";
+import { readEvents } from "@/lib/events";
+import { OUTCOME_LABEL, OUTCOME_VARIANT } from "@/lib/labels";
+
+const SUGGESTIONS = ["Show the queue", "Review the next urgent request", "Review PA-1003"];
+const closedNote = (requestId: string, c: Closed) =>
+  c.status === "signed"
+    ? `Signed${c.edited ? " with your edits" : ""}: ${OUTCOME_LABEL[c.outcome]}. ${requestId} is closed. Say "next" for the next one.`
+    : `Draft rejected. ${requestId} moved to manual review. Say "next" for the next one.`;
+
+/**
+ * The assistant screen, AG-UI style: a conversation and one text box.
+ * Each send POSTs the conversation to /api/agent and folds the streamed events into the thread.
+ */
+export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
+  const [state, dispatch] = useReducer(chatReducer, initialChat);
+  const [draft, setDraft] = useState(initialPrompt);
+  const [threadId] = useState(() => crypto.randomUUID());
+  const abortRef = useRef<AbortController | null>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const pendingApproval = openApproval(state);
+
+  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [state.items]);
+
+  async function send(text: string) {
+    text = text.trim();
+    if (!text || state.running) return;
+    setDraft("");
+
+    // While a sign-off card is open, a typed "approve" or "reject" answers it.
+    if (pendingApproval && /^(approve|sign|yes)\b/i.test(text)) return quickClose(text, "sign");
+    if (pendingApproval && /^reject\b/i.test(text)) return quickClose(text, "reject");
+
+    const id = crypto.randomUUID();
+    dispatch({ type: "send", id, text });
+    const abort = (abortRef.current = new AbortController());
+    try {
+      // fetch + a stream reader, not EventSource: EventSource can only send GET requests.
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ threadId, runId: crypto.randomUUID(), messages: [...toMessages(state), { id, role: "user", content: text }] }),
+        signal: abort.signal,
+      });
+      if (!res.ok || !res.body) {
+        const { error } = (await res.json().catch(() => ({}))) as { error?: string };
+        return dispatch({ type: "fail", message: error ?? `Request failed (${res.status})` });
+      }
+      for await (const event of readEvents(res.body)) dispatch({ type: "event", event });
+    } catch (err) {
+      dispatch({ type: "fail", message: abort.signal.aborted ? "Stopped." : err instanceof Error ? err.message : "Connection lost" });
+    }
+  }
+
+  async function quickClose(text: string, how: "sign" | "reject") {
+    const a = pendingApproval!;
+    dispatch({ type: "send", id: crypto.randomUUID(), text });
+    const result = how === "sign" ? await signDecision(a.requestId, { outcome: a.draft.outcome, rationale: a.draft.rationale }) : await rejectDraft(a.requestId);
+    if (!result.ok) return dispatch({ type: "fail", message: result.error });
+    const closed: Closed = how === "sign" ? { status: "signed", outcome: a.draft.outcome, edited: false } : { status: "rejected" };
+    dispatch({ type: "closed", approvalId: a.id, ...closed, note: closedNote(a.requestId, closed) });
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-7.5rem)] flex-col">
+      <div role="log" aria-label="Conversation" aria-relevant="additions" className="mx-auto w-full max-w-3xl flex-1 space-y-4 overflow-y-auto pb-6">
+        {state.items.length === 0 && (
+          <div className="mx-auto mt-16 max-w-md text-center">
+            <h1 className="text-2xl font-semibold tracking-tight">What should we review?</h1>
+            <p className="text-muted-foreground mt-2 text-sm">I check prior-authorization requests against coverage policy and draft a decision. Nothing is sent until you sign it.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((s) => (
+                <Button key={s} variant="outline" size="sm" onClick={() => send(s)}>{s}</Button>
+              ))}
+            </div>
+          </div>
+        )}
+        {state.items.map((item) => (
+          <Item key={item.id} item={item} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
+        ))}
+        {state.running && <p className="text-muted-foreground text-sm" role="status">Working…</p>}
+        <div ref={endRef} />
+      </div>
+
+      <form
+        className="relative mx-auto w-full max-w-3xl"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(draft);
+        }}
+      >
+        <label htmlFor="prompt" className="sr-only">Message the assistant</label>
+        <Textarea
+          id="prompt"
+          rows={2}
+          value={draft}
+          autoFocus
+          placeholder={pendingApproval ? 'Type "approve" or "reject", or use the card above' : 'Ask me to "review the next urgent request"'}
+          className="min-h-14 resize-none pr-14 shadow-sm"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              send(draft);
+            }
+          }}
+        />
+        {state.running ? (
+          <Button type="button" size="icon" variant="secondary" className="absolute right-2 bottom-2" aria-label="Stop" onClick={() => abortRef.current?.abort()}>
+            <Square />
+          </Button>
+        ) : (
+          <Button type="submit" size="icon" className="absolute right-2 bottom-2" aria-label="Send" disabled={!draft.trim()}>
+            <ArrowUp />
+          </Button>
+        )}
+      </form>
+    </div>
+  );
+}
+
+type Approval = Extract<ChatItem, { kind: "approval" }>;
+
+function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: string) => void; onClosed: (a: Approval, c: Closed) => void }) {
+  switch (item.kind) {
+    case "user":
+      return <p className="ml-auto w-fit max-w-[80%] rounded-2xl bg-primary px-4 py-2 text-sm text-primary-foreground">{item.text}</p>;
+    case "assistant":
+      return <p className={`max-w-[85%] text-sm leading-relaxed ${item.error ? "text-destructive" : ""}`}>{item.text}</p>;
+    case "tool":
+      return <div className="max-w-2xl"><StepItem step={item} onPrompt={onPrompt} /></div>;
+    case "approval":
+      return item.status === "open" ? (
+        <div className="max-w-2xl"><ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} /></div>
+      ) : (
+        <p className="flex items-center gap-2 text-sm">
+          <span className="font-mono text-xs">{item.requestId}</span>
+          {item.outcome ? <Badge variant={OUTCOME_VARIANT[item.outcome]}>{OUTCOME_LABEL[item.outcome]}</Badge> : <Badge variant="outline">Manual review</Badge>}
+        </p>
+      );
+  }
+}

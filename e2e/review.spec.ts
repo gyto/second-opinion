@@ -1,22 +1,33 @@
 import { expect, test } from "@playwright/test";
 
-// Closes one pending request in the local database. Run `npm run db:seed` to reset.
-test("a reviewer runs the agent and signs its draft", async ({ page }) => {
+// Closes pending requests in the local database. Run `npm run db:seed` to reset.
+test("review through the chat and sign with the card", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
+  await page.getByRole("button", { name: "Show the queue" }).click();
+  const log = page.getByRole("log", { name: "Conversation" });
+  await expect(log.getByText(/requests are waiting/)).toBeVisible();
 
-  const firstLink = page.getByRole("table").getByRole("link").first();
-  const id = (await firstLink.textContent())!;
-  await firstLink.click();
-  await expect(page.getByRole("heading", { level: 1, name: id })).toBeVisible();
+  const first = log.getByRole("button", { name: /^Review PA-\d{4}/ }).first();
+  const id = (await first.textContent())!.trim();
+  await first.click();
 
-  await page.getByRole("button", { name: "Start review" }).click();
-  await expect(page.getByRole("list", { name: "Agent steps" }).locator(":scope > li")).toHaveCount(4, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "Your signature is needed" })).toBeVisible({ timeout: 20_000 });
-
+  await expect(log.getByText(`Reviewing ${id}`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Your signature is needed for ${id}` })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Sign and submit" }).click();
-  await expect(page.getByRole("status").filter({ hasText: `${id} was closed` })).toBeVisible();
+  await expect(log.getByText(`${id} is closed`)).toBeVisible();
 
   await page.goto(`/reviews/${id}`);
   await expect(page.getByText("AI draft signed as written")).toBeVisible();
+});
+
+test("answer the sign-off by typing", async ({ page }) => {
+  await page.goto("/");
+  const box = page.getByLabel("Message the assistant");
+  await box.fill("review the next urgent request");
+  await box.press("Enter");
+  await expect(page.getByRole("heading", { name: /Your signature is needed/ })).toBeVisible({ timeout: 20_000 });
+
+  await box.fill("reject");
+  await box.press("Enter");
+  await expect(page.getByText(/moved to manual review/)).toBeVisible();
 });

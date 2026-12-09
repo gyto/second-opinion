@@ -2,12 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 import { runReview } from "./agent";
 import type { AuthRequest } from "./domain";
 import { encodeEvent, readEvents, type AgentEvent } from "./events";
-import { reviewReducer, type ReviewState } from "./review-state";
+import { respond, type AssistantDeps } from "./assistant";
+import { chatReducer, initialChat, openApproval, toMessages } from "./chat-state";
+import type { QueueRow } from "./db";
 
 vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: vi.fn() }));
 
 const kneeMri = (facts: AuthRequest["facts"]): AuthRequest => ({
-  _id: "PA-1",
+  _id: "PA-1001",
   patient: { resourceType: "Patient", id: "pt-1", name: [{ given: ["Test"], family: "Patient" }], gender: "female", birthDate: "1980-01-01" },
   coverage: { resourceType: "Coverage", subscriberId: "M1", payor: "Plan", plan: "PPO" },
   service: { system: "cpt", code: "73721", display: "MRI knee without contrast" },
@@ -30,7 +32,7 @@ const draftOf = (events: AgentEvent[]) => {
 };
 
 describe("runReview", () => {
-  it("runs four tools in order and stops for a signature", async () => {
+  it("runs four tools in order and ends by asking for a signature", async () => {
     const events = await collect(kneeMri({ conservativeTherapyWeeks: 8, priorImaging: true }));
     expect(events.filter((e) => e.type === "TOOL_CALL_START").map((e) => e.type === "TOOL_CALL_START" && e.toolCallName)).toEqual([
       "get_request",
@@ -38,8 +40,7 @@ describe("runReview", () => {
       "check_criteria",
       "draft_determination",
     ]);
-    expect(events.at(-2)?.type).toBe("CUSTOM");
-    expect(events.at(-1)?.type).toBe("RUN_FINISHED");
+    expect(events.at(-1)?.type).toBe("CUSTOM");
     expect(draftOf(events)?.outcome).toBe("approve");
   });
 
@@ -84,14 +85,44 @@ describe("SSE round trip", () => {
   });
 });
 
-describe("reviewReducer", () => {
-  it("turns a full run into a draft waiting for signature", async () => {
-    const events = await collect(kneeMri({ conservativeTherapyWeeks: 8, priorImaging: true }));
-    const state = events.reduce<ReviewState>((s, event) => reviewReducer(s, { type: "event", event }), reviewReducer({ phase: "idle" }, { type: "start" }));
-    expect(state.phase).toBe("awaiting_signature");
-    if (state.phase !== "awaiting_signature") return;
-    expect(state.steps).toHaveLength(4);
-    expect(state.steps.every((s) => s.result)).toBe(true);
-    expect(state.text.trim()).toBe(state.draft.rationale);
+describe("assistant turn + chat reducer", () => {
+  const pending = kneeMri({ conservativeTherapyWeeks: 8, priorImaging: true });
+  const deps: AssistantDeps = {
+    getRequest: async (id) => (id === pending._id ? pending : id === "PA-1002" ? { ...pending, _id: id, status: "manual_review" } : null),
+    listRequests: async () => [pending as QueueRow],
+    writer: null,
+    stepDelayMs: 0,
+  };
+  const turn = async (text: string) => {
+    const out: AgentEvent[] = [];
+    for await (const e of respond({ threadId: "t", runId: "r", messages: [{ id: "u", role: "user", content: text }] }, deps)) out.push(e);
+    return out;
+  };
+  const say = (events: AgentEvent[]) => events.flatMap((e) => (e.type === "TEXT_MESSAGE_CONTENT" ? [e.delta] : [])).join("");
+
+  it("reviews a request named by ID, and the chat ends on an open sign-off card", async () => {
+    const events = await turn("please review pa-1001");
+    expect(events[0].type).toBe("RUN_STARTED");
+    expect(events.at(-1)?.type).toBe("RUN_FINISHED");
+    const state = events.reduce((s, event) => chatReducer(s, { type: "event", event }), chatReducer(initialChat, { type: "send", id: "u", text: "review" }));
+    expect(state.running).toBe(false);
+    expect(state.items.filter((i) => i.kind === "tool")).toHaveLength(4);
+    expect(openApproval(state)?.requestId).toBe("PA-1001");
+    expect(toMessages(state).map((m) => m.role)).toEqual(["user", "assistant", "assistant"]);
+  });
+
+  it("'next' picks the first pending request", async () => {
+    expect(say(await turn("next urgent one"))).toMatch(/Reviewing PA-1001/);
+  });
+
+  it("lists the queue as a tool result", async () => {
+    const events = await turn("show the queue");
+    expect(events.some((e) => e.type === "TOOL_CALL_START" && e.toolCallName === "list_queue")).toBe(true);
+  });
+
+  it("refuses closed or unknown requests, and explains itself otherwise", async () => {
+    expect(say(await turn("review PA-1002"))).toMatch(/already closed/);
+    expect(say(await turn("review PA-9999"))).toMatch(/can't find/);
+    expect(say(await turn("hello"))).toMatch(/Try "show the queue"/);
   });
 });

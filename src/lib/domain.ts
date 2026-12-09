@@ -45,6 +45,8 @@ export type Determination = {
   /** True when the reviewer changed the agent's draft before signing. */
   editedDraft: boolean;
   draft: Draft;
+  /** Which model wrote the draft's rationale. */
+  model: string;
 };
 
 /** One prior-authorization request, stored as one document (patient and coverage embedded). */
@@ -59,6 +61,8 @@ export type AuthRequest = {
   submittedAt: string;
   facts: ClinicalFacts;
   status: RequestStatus;
+  /** The agent's latest draft, saved by the server when a run finishes. */
+  draft?: Draft & { model: string };
   determination?: Determination;
 };
 

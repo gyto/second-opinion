@@ -1,12 +1,14 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { listRequests } from "@/lib/db";
+import { requireUser } from "@/lib/session";
 import { QueueTable, QueueTableSkeleton } from "@/components/queue-table";
 
 /** Server Component. The heading renders at once; the table streams in when the database answers. */
 export const metadata = { title: "Queue" };
 
-export default function QueuePage() {
+export default async function QueuePage() {
+  await requireUser();
   return (
     <div className="space-y-6">
       <div>

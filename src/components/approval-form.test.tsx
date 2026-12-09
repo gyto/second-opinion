@@ -12,15 +12,15 @@ const draft: Draft = { outcome: "pend", criteria: [], rationale: "Prior X-ray no
 
 describe("ApprovalForm", () => {
   it("pre-fills the AI draft and signs it unchanged", async () => {
-    render(<ApprovalForm requestId="PA-1" draft={draft} model="Scripted" onClosed={onClosed} />);
+    render(<ApprovalForm requestId="PA-1" runId="r1" draft={draft} model="Scripted" onClosed={onClosed} />);
     expect(screen.getByRole("radio", { name: /Pend/ })).toBeChecked();
     await userEvent.click(screen.getByRole("button", { name: "Sign and submit" }));
-    expect(signDecision).toHaveBeenCalledWith("PA-1", { outcome: "pend", rationale: draft.rationale });
+    expect(signDecision).toHaveBeenCalledWith("PA-1", "r1", { outcome: "pend", rationale: draft.rationale });
     expect(onClosed).toHaveBeenCalledWith({ status: "signed", outcome: "pend", edited: false });
   });
 
   it("marks the form as edited when the reviewer changes the decision", async () => {
-    render(<ApprovalForm requestId="PA-1" draft={draft} model="Scripted" onClosed={onClosed} />);
+    render(<ApprovalForm requestId="PA-1" runId="r1" draft={draft} model="Scripted" onClosed={onClosed} />);
     await userEvent.click(screen.getByRole("radio", { name: /Approve/ }));
     expect(screen.getByText("Edited by you")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign edited decision" })).toBeInTheDocument();
@@ -28,7 +28,7 @@ describe("ApprovalForm", () => {
 
   it("blocks a rationale that is too short to audit", async () => {
     signDecision.mockClear();
-    render(<ApprovalForm requestId="PA-1" draft={draft} model="Scripted" onClosed={onClosed} />);
+    render(<ApprovalForm requestId="PA-1" runId="r1" draft={draft} model="Scripted" onClosed={onClosed} />);
     const box = screen.getByLabelText(/Rationale/);
     await userEvent.clear(box);
     await userEvent.type(box, "ok");

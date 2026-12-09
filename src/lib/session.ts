@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { jwtVerify, SignJWT } from "jose";
 
 export type User = { name: string; email?: string; demo: boolean };
@@ -7,9 +8,12 @@ export type User = { name: string; email?: string; demo: boolean };
 export const SESSION_COOKIE = "so_session";
 const SESSION_HOURS = 8;
 
-/** Without Entra settings the app runs in demo mode: no sign-in, a fixed demo reviewer. */
 export const entraConfigured = () =>
   Boolean(process.env.ENTRA_TENANT_ID && process.env.ENTRA_CLIENT_ID && process.env.ENTRA_CLIENT_SECRET);
+
+/** Without Entra settings the app runs in demo mode: no sign-in, a fixed demo reviewer.
+ * In production only when DEMO_MODE=1, so a deploy that forgot its secrets stays locked instead of open. */
+export const demoMode = () => !entraConfigured() && (process.env.NODE_ENV !== "production" || process.env.DEMO_MODE === "1");
 
 export function sessionKey() {
   const secret = process.env.SESSION_SECRET;
@@ -36,7 +40,8 @@ export const sessionCookieOptions = {
 
 /** The signed-in reviewer, or null. Checks the signature every time: this is the real auth check. */
 export async function getUser(): Promise<User | null> {
-  if (!entraConfigured()) return { name: "Demo Reviewer", demo: true };
+  if (demoMode()) return { name: "Demo Reviewer", demo: true };
+  if (!entraConfigured()) return null;
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
@@ -45,4 +50,11 @@ export async function getUser(): Promise<User | null> {
   } catch {
     return null;
   }
+}
+
+/** For pages that show request data: the proxy only sees that a cookie exists, this checks it. */
+export async function requireUser(): Promise<User> {
+  const user = await getUser();
+  if (!user) redirect("/api/auth/login");
+  return user;
 }

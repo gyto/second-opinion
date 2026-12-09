@@ -72,7 +72,7 @@ Leave `LLM_PROVIDER` empty to use the scripted agent. If the model is unreachabl
 2. Certificates & secrets → New client secret.
 3. In `.env.local` set `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET`, and `SESSION_SECRET` (`openssl rand -base64 32`).
 
-With those empty, the app runs as "Demo Reviewer" without sign-in.
+With those empty, the app runs as "Demo Reviewer" without sign-in. A production build (`yarn preview`, `yarn deploy`) refuses to do that unless you set `DEMO_MODE=1`, so a deploy that forgot its secrets stays locked instead of open to everyone.
 
 ## Deploy to Cloudflare
 

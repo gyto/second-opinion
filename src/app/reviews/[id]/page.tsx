@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getRequestByRecordId } from "@/lib/db";
+import { requireUser } from "@/lib/session";
 import { patientName, type AuthRequest, type ClinicalFacts } from "@/lib/domain";
 import { age, formatDate, OUTCOME_LABEL, OUTCOME_VARIANT, PRIORITY_LABEL, STATUS_LABEL } from "@/lib/labels";
 
 export async function generateMetadata({ params }: PageProps<"/reviews/[id]">): Promise<Metadata> {
+  await requireUser();
   return { title: (await getRequestByRecordId((await params).id))?._id ?? "Not found" };
 }
 
@@ -27,6 +29,7 @@ const show = (v: unknown) => (typeof v === "boolean" ? (v ? "Yes" : "No") : Stri
 
 /** Server Component: request details render on the server; only the agent panel is interactive. */
 export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">) {
+  await requireUser();
   const { id } = await params;
   const req = await getRequestByRecordId(id); // the URL carries the record ID, not the request number
   if (!req) notFound();

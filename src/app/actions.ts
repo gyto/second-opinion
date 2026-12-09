@@ -7,8 +7,11 @@ import { signSchema, type SignInput } from "@/lib/sign-schema";
 type Result = { ok: true } | { ok: false; error: string };
 const fail = (error: string): Result => ({ ok: false, error });
 
-/** The reviewer signs a decision. Server Actions are public endpoints, so auth and validation happen here again. */
-export async function signDecision(id: string, input: SignInput): Promise<Result> {
+/**
+ * The reviewer signs a decision. Server Actions are public endpoints, so auth and validation happen here again.
+ * runId is the run whose draft the reviewer saw, so a newer draft from another run is never recorded as theirs.
+ */
+export async function signDecision(id: string, runId: string, input: SignInput): Promise<Result> {
   const user = await getUser();
   if (!user) return fail("Your session has ended. Sign in again.");
   const parsed = signSchema.safeParse(input);
@@ -16,7 +19,8 @@ export async function signDecision(id: string, input: SignInput): Promise<Result
 
   const request = await getRequest(id);
   if (!request?.draft) return fail("Run the review before signing.");
-  const { model, ...draft } = request.draft;
+  const { model, runId: draftRunId, ...draft } = request.draft;
+  if (draftRunId !== runId) return fail("This request has a newer draft. Review it again before signing.");
 
   const closed = await closeRequest(id, "decided", {
     ...parsed.data,

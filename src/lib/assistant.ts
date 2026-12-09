@@ -15,7 +15,30 @@ export type AssistantDeps = {
 };
 
 export const HELP =
-  'I review prior-authorization requests and draft a decision for you to sign. Try "show the queue", "review the next urgent request", or "review PA-1003".';
+  'I review prior-authorization requests and draft a decision for you to sign. Try "show the queue", "find Victor", "review the next urgent request", or "review PA-1003".';
+
+const SEARCH = /^\s*(find|search( for)?|look ?up|look for|who is)\b/i;
+
+/** Every word of the query must match a word of the name, service or plan: a prefix, or one typo away for longer words. */
+export function matchRequests(rows: QueueRow[], query: string): QueueRow[] {
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const terms = norm(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const close = (a: string, b: string) => b.startsWith(a) || (a.length >= 4 && Math.abs(a.length - b.length) <= 1 && editDistance(a, b) <= 1);
+  return rows.filter((r) => {
+    const words = norm(`${patientName(r.patient)} ${r.service.display} ${r.coverage.payor}`).split(/[^a-z0-9]+/);
+    return terms.every((t) => words.some((w) => close(t, w)));
+  });
+}
+
+function editDistance(a: string, b: string) {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
 
 /**
  * One assistant turn. Reads the user's last message and decides what to do.
@@ -37,6 +60,8 @@ export async function* respond(input: RunAgentInput, deps: AssistantDeps): Async
     else if (/\bletter\b/i.test(text)) yield* letter(req);
     else if (/\b(explain|why)\b/i.test(text)) yield* explain(req);
     else yield* aboutClosed(req);
+  } else if (SEARCH.test(text)) {
+    yield* search(text.replace(SEARCH, "").replace(/^(for|patient|patients|named|requests?)\s+/gi, "").trim());
   } else if (/\b(next|urgent|start|begin)\b/i.test(text)) {
     const next = (await deps.listRequests()).find((r) => r.status === "pending");
     const req = next && (await deps.getRequest(next._id));
@@ -54,6 +79,22 @@ export async function* respond(input: RunAgentInput, deps: AssistantDeps): Async
   }
 
   yield { type: "RUN_FINISHED", threadId, runId };
+
+  /** Finds requests by patient name, service or plan. Close spellings count, so "viktor" finds Victor. */
+  async function* search(query: string): AsyncGenerator<AgentEvent> {
+    if (!query) return yield* say(runId, 'Who should I look for? Try "find Victor" or "find knee MRI".');
+    let hits: QueueRow[] = [];
+    yield* toolCaller(runId, delay)("search_requests", { query, limit: 8 }, async () => {
+      hits = matchRequests(await deps.listRequests(), query);
+      return hits.slice(0, 8).map((r) => ({ id: r._id, patient: patientName(r.patient), service: r.service.display, priority: r.priority, status: r.status }));
+    });
+    yield* say(
+      runId,
+      hits.length
+        ? `${hits.length} request${hits.length === 1 ? "" : "s"} match "${query}"${hits.length > 8 ? ". Here are the first 8" : ""}. Pick one.`
+        : `Nothing matches "${query}". Try part of a name, a service like "knee MRI", or a plan.`,
+    );
+  }
 
   async function* review(req: AuthRequest): AsyncGenerator<AgentEvent> {
     yield* say(runId, `Reviewing ${req._id}: ${req.service.display} for ${patientName(req.patient)}.`);

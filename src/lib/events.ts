@@ -21,7 +21,7 @@ export type AgentEvent =
   | { type: "RUN_FINISHED"; threadId: string; runId: string }
   | { type: "RUN_ERROR"; message: string };
 
-export type ToolName = "list_queue" | "get_request" | "get_coverage_policy" | "check_criteria" | "draft_determination";
+export type ToolName = "list_queue" | "search_requests" | "get_request" | "get_coverage_policy" | "check_criteria" | "draft_determination";
 
 /** What the browser sends to start a run (AG-UI RunAgentInput, trimmed). */
 export type RunAgentInput = {

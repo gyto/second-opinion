@@ -1,6 +1,6 @@
 import { Check, CheckCircle2, CircleHelp, CircleX, Loader2 } from "lucide-react";
-import type { CriterionResult, Outcome } from "@/lib/domain";
-import { OUTCOME_LABEL, TOOL_LABEL } from "@/lib/labels";
+import type { CriterionResult, Outcome, RequestStatus } from "@/lib/domain";
+import { OUTCOME_LABEL, STATUS_LABEL, TOOL_LABEL } from "@/lib/labels";
 import type { ChatItem } from "@/lib/chat-state";
 
 type ToolStep = Extract<ChatItem, { kind: "tool" }>;
@@ -47,16 +47,21 @@ function StepResult({ step, onPrompt }: { step: ToolStep; onPrompt: (text: strin
     case "get_coverage_policy":
       return <p className="text-muted-foreground mt-1 text-sm">{data.title} ({data.id}), {data.criteria.length} criteria</p>;
     case "list_queue":
+    case "search_requests":
       return (
         <ul className="mt-2 divide-y rounded-md border text-sm">
-          {(data as { id: string; patient: string; service: string; priority: string }[]).map((r) => (
+          {(data as { id: string; patient: string; service: string; priority: string; status?: RequestStatus }[]).map((r) => (
             <li key={r.id} className="flex items-center gap-3 px-3 py-2">
-              <button type="button" onClick={() => onPrompt(`Review ${r.id}`)} className="font-mono text-xs text-primary hover:underline focus-visible:underline" aria-label={`Review ${r.id}, ${r.patient}`}>
+              <button type="button" onClick={() => onPrompt(r.status && r.status !== "pending" ? `Tell me about ${r.id}` : `Review ${r.id}`)} className="font-mono text-xs text-primary hover:underline focus-visible:underline" aria-label={`${r.status && r.status !== "pending" ? "Open" : "Review"} ${r.id}, ${r.patient}`}>
                 {r.id}
               </button>
               <span className="font-medium">{r.patient}</span>
               <span className="text-muted-foreground truncate">{r.service}</span>
-              {r.priority === "urgent" && <span className="ml-auto text-xs font-medium text-destructive">Urgent</span>}
+              {r.status && r.status !== "pending" ? (
+                <span className="text-muted-foreground ml-auto text-xs">{STATUS_LABEL[r.status]}</span>
+              ) : (
+                r.priority === "urgent" && <span className="ml-auto text-xs font-medium text-destructive">Urgent</span>
+              )}
             </li>
           ))}
         </ul>

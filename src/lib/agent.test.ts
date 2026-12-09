@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runReview } from "./agent";
 import type { AuthRequest } from "./domain";
 import { encodeEvent, readEvents, type AgentEvent } from "./events";
-import { respond, type AssistantDeps } from "./assistant";
+import { matchRequests, respond, type AssistantDeps } from "./assistant";
 import { chatReducer, initialChat, openApproval, toMessages } from "./chat-state";
 import type { QueueRow } from "./db";
 
@@ -143,5 +143,19 @@ describe("assistant turn + chat reducer", () => {
     expect(say(await turn("Draft a letter to the provider for PA-1003"))).toMatch(/Dear Dr\. Test/);
     expect(say(await turn("Reopen PA-1003"))).toMatch(/back in the queue/);
     expect(reopenRequest).toHaveBeenCalledWith(signed);
+  });
+});
+
+describe("search", () => {
+  const row = (given: string, family: string, service: string) =>
+    ({ _id: `PA-${given}`, patient: { name: [{ given: [given], family }] }, service: { display: service }, coverage: { payor: "Prairie Mutual" } }) as unknown as QueueRow;
+  const rows = [row("Victor", "Kowalski", "MRI knee without contrast"), row("José", "Patel", "Total knee arthroplasty"), row("Maria", "Silva", "Coronary CT angiography")];
+
+  it("finds names with a typo, accents and partial words", () => {
+    expect(matchRequests(rows, "viktor").map((r) => r._id)).toEqual(["PA-Victor"]);
+    expect(matchRequests(rows, "jose").map((r) => r._id)).toEqual(["PA-José"]);
+    expect(matchRequests(rows, "knee").length).toBe(2);
+    expect(matchRequests(rows, "knee mri").map((r) => r._id)).toEqual(["PA-Victor"]);
+    expect(matchRequests(rows, "bob")).toEqual([]);
   });
 });

@@ -9,8 +9,7 @@
     {
       "binding": "DB",
       "database_name": "second-opinion",
-      // Replace with the id printed by `npx wrangler d1 create second-opinion`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "e7e68ca4-e49b-46ec-9ad7-b397348ada0b",
       "migrations_dir": "migrations"
     }
   ],

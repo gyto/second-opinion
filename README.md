@@ -78,7 +78,7 @@ With those empty, the app runs as "Demo Reviewer" without sign-in.
 
 ```bash
 npx wrangler login
-npx wrangler d1 create second-opinion          # copy the database_id into wrangler.jsonc
+npx wrangler d1 create second-opinion          # put its database_id in wrangler.jsonc (answer "no" if it offers to add a binding; DB already exists)
 npx wrangler d1 migrations apply second-opinion --remote
 node scripts/seed.ts && npx wrangler d1 execute second-opinion --remote --file seed.sql
 npx wrangler secret put ENTRA_TENANT_ID        # and ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, SESSION_SECRET

@@ -13,7 +13,8 @@ export type ChatAction =
   | { type: "send"; id: string; text: string }
   | { type: "event"; event: AgentEvent }
   | { type: "fail"; message: string }
-  | { type: "closed"; approvalId: string; status: "signed" | "rejected"; outcome?: Outcome; note: string };
+  | { type: "closed"; approvalId: string; status: "signed" | "rejected"; outcome?: Outcome; note: string }
+  | { type: "restore"; items: ChatItem[] };
 
 export const initialChat: ChatState = { items: [], running: false };
 
@@ -36,6 +37,9 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
       };
     case "event":
       return applyEvent(state, action.event);
+    case "restore":
+      // A run cut off by leaving the page can't resume, so its unfinished tool calls are dropped.
+      return { items: action.items.filter((i) => i.kind !== "tool" || i.result !== undefined), running: false };
   }
 }
 

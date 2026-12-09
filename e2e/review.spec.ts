@@ -31,3 +31,17 @@ test("answer the sign-off by typing", async ({ page }) => {
   await box.press("Enter");
   await expect(page.getByText(/moved to manual review/)).toBeVisible();
 });
+
+test("the conversation is still there after visiting the queue", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Show the queue" }).click();
+  await expect(page.getByText(/requests are waiting/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Queue" }).click();
+  await expect(page.getByRole("heading", { name: "Review queue" })).toBeVisible();
+  await page.getByRole("link", { name: "Assistant" }).click();
+
+  await expect(page.getByText(/requests are waiting/)).toBeVisible();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await expect(page.getByRole("heading", { name: "What should we review" })).toBeVisible();
+});

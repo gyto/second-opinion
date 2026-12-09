@@ -12,7 +12,7 @@ const OUTCOME_WORDS: Record<Outcome, string> = { approve: "approve", pend: "pend
 
 /** Fallback rationale written from the criteria alone. Also used when no model is configured. */
 export function templateRationale(req: AuthRequest, policy: Policy, criteria: CriterionResult[], outcome: Outcome) {
-  const list = (r: CriterionResult["result"]) => criteria.filter((c) => c.result === r).map((c) => c.evidence.toLowerCase());
+  const list = (r: CriterionResult["result"]) => criteria.filter((c) => c.result === r).map((c) => c.evidence);
   switch (outcome) {
     case "approve":
       return `All ${criteria.length} criteria of the "${policy.title}" policy are documented and met (${list("met").join("; ")}). The request for ${req.service.display} is consistent with the policy. Recommend approval.`;

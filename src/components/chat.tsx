@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { chatReducer, initialChat, openApproval, toMessages, type ChatItem } from "@/lib/chat-state";
 import { readEvents } from "@/lib/events";
 import { OUTCOME_LABEL, OUTCOME_VARIANT } from "@/lib/labels";
@@ -41,8 +42,8 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
     if (!text || state.running) return;
     setDraft("");
 
-    // While a sign-off card is open, a typed "approve" or "reject" answers it.
-    if (pendingApproval && /^(approve|sign|yes)\b/i.test(text)) return quickClose(text, "sign");
+    // While a sign-off card is open, a typed "sign" or "reject" answers it ("approve" would be ambiguous: the draft may be a denial).
+    if (pendingApproval && /^(sign|yes)\b/i.test(text)) return quickClose(text, "sign");
     if (pendingApproval && /^reject\b/i.test(text)) return quickClose(text, "reject");
 
     const id = crypto.randomUUID();
@@ -77,7 +78,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
 
   return (
     <div className="flex h-[calc(100vh-7.5rem)] flex-col">
-      <div role="log" aria-label="Conversation" aria-relevant="additions" className="mx-auto w-full max-w-3xl flex-1 space-y-4 overflow-y-auto pb-6">
+      <div role="log" aria-label="Conversation" aria-relevant="additions" className="mx-auto w-full max-w-3xl flex-1 space-y-3 overflow-y-auto pb-6">
         {state.items.length === 0 && (
           <div className="mx-auto mt-16 max-w-md text-center">
             <h1 className="text-3xl font-medium">What should we review</h1>
@@ -89,10 +90,26 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
             </div>
           </div>
         )}
-        {state.items.map((item) => (
-          <Item key={item.id} item={item} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
-        ))}
-        {state.running && <p className="text-muted-foreground text-sm" role="status">Working</p>}
+        {state.items.map((item, i) =>
+          item.kind === "user" ? (
+            <p key={item.id} className="ml-auto w-fit max-w-[75%] rounded-xl rounded-tr-sm bg-accent px-4 py-2 text-[15px]">{item.text}</p>
+          ) : (
+            // Assistant turns sit on the left; the avatar shows once at the start of each turn.
+            <div key={item.id} className="flex gap-3">
+              {state.items[i - 1]?.kind === "assistant" || state.items[i - 1]?.kind === "tool" || state.items[i - 1]?.kind === "approval" ? (
+                <span aria-hidden className="w-7 shrink-0" />
+              ) : (
+                <Avatar className="size-7 shrink-0" aria-hidden>
+                  <AvatarFallback className="bg-primary text-[11px] text-primary-foreground">SO</AvatarFallback>
+                </Avatar>
+              )}
+              <div className="min-w-0 max-w-[85%] flex-1">
+                <Item item={item} onPrompt={send} onClosed={(a, c) => dispatch({ type: "closed", approvalId: a.id, ...c, note: closedNote(a.requestId, c) })} />
+              </div>
+            </div>
+          ),
+        )}
+        {state.running && <p className="text-muted-foreground pl-10 text-sm" role="status">Working</p>}
         <div ref={endRef} />
       </div>
 
@@ -109,7 +126,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
           rows={2}
           value={draft}
           autoFocus
-          placeholder={pendingApproval ? 'Type "approve" or "reject", or use the card above' : 'Ask me to "review the next urgent request"'}
+          placeholder={pendingApproval ? 'Type "sign" or "reject", or use the card above' : 'Ask me to "review the next urgent request"'}
           className="min-h-14 resize-none rounded-xl bg-card pr-14 shadow-[0_1px_2px_rgba(0,0,0,0.05)]"
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
@@ -138,20 +155,20 @@ type Approval = Extract<ChatItem, { kind: "approval" }>;
 function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: string) => void; onClosed: (a: Approval, c: Closed) => void }) {
   switch (item.kind) {
     case "user":
-      return <p className="ml-auto w-fit max-w-[80%] rounded-xl bg-secondary px-4 py-2 text-sm">{item.text}</p>;
+      return null; // rendered on the right by Chat
     case "assistant":
       return item.error ? (
-        <Alert variant="destructive" className="max-w-2xl">
+        <Alert variant="destructive">
           <AlertDescription>{item.text}</AlertDescription>
         </Alert>
       ) : (
-        <p className="max-w-[85%] text-[15px] leading-relaxed">{item.text}</p>
+        <p className="w-fit rounded-xl rounded-tl-sm border bg-card px-4 py-2 text-[15px] leading-relaxed">{item.text}</p>
       );
     case "tool":
-      return <div className="max-w-2xl"><StepItem step={item} onPrompt={onPrompt} /></div>;
+      return <StepItem step={item} onPrompt={onPrompt} />;
     case "approval":
       return item.status === "open" ? (
-        <div className="max-w-2xl"><ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} /></div>
+        <ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} />
       ) : (
         // Signature detail: a signed case reads like a signed form, an ink rule under the decision.
         <p className="flex w-fit items-center gap-3 border-b border-primary/40 pb-1 text-sm">

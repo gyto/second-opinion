@@ -15,12 +15,13 @@ All patients and requests are generated test data.
 
 ## Features
 
-- **Agent chat, AG-UI style.** The browser POSTs the conversation to `/api/agent`; the server answers with [AG-UI](https://docs.ag-ui.com) events over Server-Sent Events. Each tool call appears in the conversation as it happens, and the rationale types itself out.
-- **Human in the loop.** The run always ends with a sign-off form (React Hook Form + Zod, validated again on the server).
+- **Agent chat, AG-UI style.** The browser POSTs the conversation to `/api/agent`; the server answers with [AG-UI](https://docs.ag-ui.com) events over Server-Sent Events ([ADR 4](docs/adr/0004-ag-ui-events-over-sse.md)). Each tool call appears in the conversation as it happens, and the rationale types itself out.
+- **Human in the loop.** The run always ends with a sign-off form (React Hook Form + Zod, validated again on the server). Regenerate asks for a new draft; a signature is always tied to the draft you saw ([ADR 5](docs/adr/0005-sign-off-tied-to-the-draft.md)).
 - **Repeatable outcomes.** Criteria are checked by code; the language model only writes the explanation (see [ADR 1](docs/adr/0001-fixed-plan-agent.md)).
-- **Any model.** A local model through [Ollama](https://ollama.com), Cloudflare Workers AI when deployed, or a scripted agent with no model at all.
+- **Any model.** A local model through [Ollama](https://ollama.com), Cloudflare Workers AI when deployed, or a scripted agent with no model at all ([ADR 6](docs/adr/0006-model-providers-and-fallback.md)).
 - **Microsoft Entra ID sign-in**, written by hand as a backend-for-frontend: tokens never reach the browser ([ADR 2](docs/adr/0002-oidc-in-the-bff.md)). Without Entra settings it runs in demo mode.
-- **Accessible.** Keyboard-only use, labelled controls, live-region progress for screen readers, skip link.
+- **Shareable links.** Unguessable record IDs in review URLs, and queue filters kept in the address bar ([ADR 7](docs/adr/0007-record-ids-and-url-state.md)).
+- **Accessible.** Keyboard-only use, labelled controls, live-region progress for screen readers, skip link. Automated WCAG 2.2 AA checks (axe) run in light and dark mode.
 - **Runs on Cloudflare**: Next.js on Workers via OpenNext, data in D1 ([ADR 3](docs/adr/0003-d1-json-documents.md)).
 
 ## How it works

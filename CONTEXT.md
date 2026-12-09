@@ -41,3 +41,12 @@
 
 **Queue**
 : All requests, urgent first, then oldest first. A request is **pending** until it is decided or sent to manual review.
+
+**Regenerate**
+: Asking the agent for a new draft of the same request. The criteria come out the same; the model writes a new rationale. The older draft can no longer be signed.
+
+**Suggested replies**
+: Buttons the assistant offers after a turn (explain, draft a letter, reopen). Pressing one sends its text as if the reviewer typed it.
+
+**Demo mode**
+: Running without Entra ID: everyone is "Demo Reviewer". On by default in local development; in production only with `DEMO_MODE=1`.

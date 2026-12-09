@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
+import { NavLink } from "@/components/nav-link";
 import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
@@ -20,15 +21,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-10 focus:rounded-md focus:bg-background focus:px-3 focus:py-2">
           Skip to content
         </a>
-        <header className="border-b bg-card">
+        <header className="border-b bg-background">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
             <nav aria-label="Main" className="flex items-center gap-6">
-              <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-                <span aria-hidden className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground">2°</span>
+              <Link href="/" className="text-[17px] font-medium">
                 Second Opinion
               </Link>
-              <Link href="/" className="text-muted-foreground text-sm hover:text-foreground">Assistant</Link>
-              <Link href="/queue" className="text-muted-foreground text-sm hover:text-foreground">Queue</Link>
+              <NavLink href="/">Assistant</NavLink>
+              <NavLink href="/queue">Queue</NavLink>
             </nav>
             <Suspense fallback={null}>
               <UserMenu />

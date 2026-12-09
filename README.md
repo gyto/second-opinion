@@ -112,4 +112,4 @@ npm run e2e       # Playwright: chat → review → sign or reject (demo mode, s
 | `src/lib/db.ts`, `migrations/`, `scripts/seed.ts` | D1 access, schema, test data |
 | `CONTEXT.md`, `docs/adr/` | Glossary and design decisions |
 
-UI components in `src/components/ui` follow [shadcn/ui](https://ui.shadcn.com) (Radix primitives + Tailwind).
+UI components in `src/components/ui` are the official [shadcn/ui](https://ui.shadcn.com) components (new-york style, Radix + Tailwind). Add more with `npx shadcn@latest add <name>`.

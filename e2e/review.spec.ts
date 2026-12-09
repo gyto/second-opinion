@@ -12,7 +12,7 @@ test("review through the chat and sign with the card", async ({ page }) => {
   await first.click();
 
   await expect(log.getByText(`Reviewing ${id}`)).toBeVisible();
-  await expect(page.getByRole("heading", { name: `Your signature is needed for ${id}` })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: `Sign off ${id}` })).toBeVisible({ timeout: 20_000 });
   await page.getByRole("button", { name: "Sign and submit" }).click();
   await expect(log.getByText(`${id} is closed`)).toBeVisible();
 
@@ -25,7 +25,7 @@ test("answer the sign-off by typing", async ({ page }) => {
   const box = page.getByLabel("Message the assistant");
   await box.fill("review the next urgent request");
   await box.press("Enter");
-  await expect(page.getByRole("heading", { name: /Your signature is needed/ })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: /^Sign off PA/ })).toBeVisible({ timeout: 20_000 });
 
   await box.fill("reject");
   await box.press("Enter");

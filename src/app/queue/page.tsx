@@ -10,7 +10,7 @@ export default function QueuePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Review queue</h1>
+        <h1 className="text-3xl font-medium">Review queue</h1>
         <p className="text-muted-foreground mt-1 text-sm">Urgent requests first, then oldest first. Open one to see its details or review it with the assistant.</p>
       </div>
       <Suspense fallback={<Skeleton className="h-96 w-full" />}>

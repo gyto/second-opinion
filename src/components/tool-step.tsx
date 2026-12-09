@@ -1,4 +1,4 @@
-import { CheckCircle2, CircleHelp, CircleX, Loader2 } from "lucide-react";
+import { Check, CheckCircle2, CircleHelp, CircleX, Loader2 } from "lucide-react";
 import type { CriterionResult, Outcome } from "@/lib/domain";
 import { OUTCOME_LABEL, TOOL_LABEL } from "@/lib/labels";
 import type { ChatItem } from "@/lib/chat-state";
@@ -9,11 +9,11 @@ type ToolStep = Extract<ChatItem, { kind: "tool" }>;
 export function StepItem({ step, onPrompt }: { step: ToolStep; onPrompt: (text: string) => void }) {
   const done = step.result !== undefined;
   return (
-    <div className="rounded-lg border bg-card p-3">
+    <div className="rounded-xl border bg-card px-4 py-3">
       <div className="flex items-center gap-2 text-sm font-medium">
-        {done ? <CheckCircle2 className="size-4 text-success" aria-hidden /> : <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />}
+        {done ? <Check className="size-4 text-muted-foreground" strokeWidth={1.5} aria-hidden /> : <Loader2 className="size-4 animate-spin text-muted-foreground" strokeWidth={1.5} aria-hidden />}
         {TOOL_LABEL[step.name]}
-        <code className="text-muted-foreground ml-auto truncate text-xs" title={step.args}>{step.name}({step.args})</code>
+        <code className="text-muted-foreground ml-auto truncate font-mono text-xs font-normal" title={step.args}>{step.name}</code>
       </div>
       {done && <StepResult step={step} onPrompt={onPrompt} />}
     </div>
@@ -21,9 +21,9 @@ export function StepItem({ step, onPrompt }: { step: ToolStep; onPrompt: (text: 
 }
 
 const RESULT_ICON = {
-  met: <CheckCircle2 className="size-4 shrink-0 text-success" aria-label="Met" />,
-  not_met: <CircleX className="size-4 shrink-0 text-destructive" aria-label="Not met" />,
-  missing: <CircleHelp className="size-4 shrink-0 text-warning" aria-label="Missing" />,
+  met: <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={1.5} aria-label="Met" />,
+  not_met: <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" strokeWidth={1.5} aria-label="Not met" />,
+  missing: <CircleHelp className="mt-0.5 size-4 shrink-0 text-caution" strokeWidth={1.5} aria-label="Missing" />,
 };
 
 /** Generative UI: each tool's JSON result gets its own small view. */

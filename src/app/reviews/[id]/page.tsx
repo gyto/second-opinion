@@ -35,9 +35,9 @@ export default async function ReviewPage({ params }: PageProps<"/reviews/[id]">)
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         <Link href="/queue" className="text-muted-foreground text-sm hover:underline">← Queue</Link>
-        <h1 className="text-2xl font-semibold tracking-tight">{req._id}</h1>
-        <Badge variant={req.priority === "urgent" ? "destructive" : "secondary"}>{PRIORITY_LABEL[req.priority]}</Badge>
-        <Badge variant="outline">{STATUS_LABEL[req.status]}</Badge>
+        <h1 className="font-mono text-2xl font-medium">{req._id}</h1>
+        <span className={req.priority === "urgent" ? "text-destructive text-sm font-medium" : "text-muted-foreground text-sm"}>{PRIORITY_LABEL[req.priority]}</span>
+        <span className="text-muted-foreground text-sm">{STATUS_LABEL[req.status]}</span>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -81,7 +81,7 @@ function RequestDetails({ req }: { req: AuthRequest }) {
           <dt className="text-muted-foreground">Submitted</dt>
           <dd>{formatDate(req.submittedAt)} UTC</dd>
         </dl>
-        <h3 className="mt-6 mb-2 text-sm font-semibold">Clinical information sent</h3>
+        <h3 className="mt-6 mb-2 text-sm font-medium">Clinical information sent</h3>
         {facts.length ? (
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             {facts.map(([k, v]) => (

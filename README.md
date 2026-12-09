@@ -46,11 +46,11 @@ sequenceDiagram
 Needs Node.js 22+.
 
 ```bash
-npm install
+yarn install
 cp .env.example .env.local      # then edit it, see below
-npm run db:migrate              # creates the local D1 database (a SQLite file in .wrangler/)
-npm run db:seed                 # loads 120 generated requests (run again any time to reset)
-npm run dev                     # http://localhost:3000
+yarn db:migrate   # creates the local D1 database (a SQLite file in .wrangler/)
+yarn db:seed   # loads 120 generated requests (run again any time to reset)
+yarn dev   # http://localhost:3000
 ```
 
 ### Local model (optional)
@@ -77,16 +77,16 @@ npx wrangler d1 create second-opinion          # copy the database_id into wrang
 npx wrangler d1 migrations apply second-opinion --remote
 node scripts/seed.ts && npx wrangler d1 execute second-opinion --remote --file seed.sql
 npx wrangler secret put ENTRA_TENANT_ID        # and ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET, SESSION_SECRET
-npm run deploy
+yarn deploy
 ```
 
-Deployed, the app uses Workers AI (`LLM_PROVIDER=workers-ai` in `wrangler.jsonc`). Add `https://<your-domain>/api/auth/callback` as a second redirect URI in the Entra app. `npm run preview` runs the production build locally in the Workers runtime.
+Deployed, the app uses Workers AI (`LLM_PROVIDER=workers-ai` in `wrangler.jsonc`). Add `https://<your-domain>/api/auth/callback` as a second redirect URI in the Entra app. `yarn preview` runs the production build locally in the Workers runtime.
 
 ## Tests
 
 ```bash
-npm test          # Vitest + React Testing Library: agent, SSE parser, reducer, sign-off form
-npm run e2e       # Playwright: chat → review → sign or reject (demo mode, scripted agent)
+yarn test   # Vitest + React Testing Library: agent, SSE parser, reducer, sign-off form
+yarn e2e   # Playwright: chat → review → sign or reject (demo mode, scripted agent)
 ```
 
 ## Where things are

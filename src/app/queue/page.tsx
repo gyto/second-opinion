@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { listRequests } from "@/lib/db";
 import { QueueTable, QueueTableSkeleton } from "@/components/queue-table";
@@ -20,6 +21,7 @@ export default function QueuePage() {
 }
 
 async function Queue() {
+  await connection(); // Per request: without it, `next build` would prerender the queue and read the database at build time.
   const rows = await listRequests();
   return <QueueTable rows={rows} />;
 }

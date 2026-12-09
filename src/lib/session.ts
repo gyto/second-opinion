@@ -40,9 +40,12 @@ export const sessionCookieOptions = {
 
 /** The signed-in reviewer, or null. Checks the signature every time: this is the real auth check. */
 export async function getUser(): Promise<User | null> {
+  // Read cookies first, even in demo mode: it marks every caller as per-request, so `next build`
+  // can never prerender a signed-in page (or a sign-in redirect) with the build machine's settings.
+  const jar = await cookies();
   if (demoMode()) return { name: "Demo Reviewer", demo: true };
   if (!entraConfigured()) return null;
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   try {
     const { payload } = await jwtVerify<{ name: string; email?: string }>(token, sessionKey(), { algorithms: ["HS256"] });

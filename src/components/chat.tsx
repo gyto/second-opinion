@@ -25,15 +25,14 @@ const closedNote = (requestId: string, c: Closed) =>
  * The assistant screen, AG-UI style: a conversation and one text box.
  * Each send POSTs the conversation to /api/agent and folds the streamed events into the thread.
  */
-export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
+export function Chat({ initialPrompt = "", autoSend = false }: { initialPrompt?: string; autoSend?: boolean }) {
   const [state, dispatch] = useReducer(chatReducer, initialChat);
-  const [draft, setDraft] = useState(initialPrompt);
+  const [draft, setDraft] = useState(autoSend ? "" : initialPrompt);
   const threadId = useRef("");
+  const asked = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const pendingApproval = openApproval(state);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
 
   // The conversation survives moving between pages (kept for this browser tab only).
   // Read after hydration, not during render: the server has no sessionStorage, so reading it
@@ -45,6 +44,15 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
     } catch {}
     threadId.current = saved?.threadId ?? crypto.randomUUID();
     if (saved?.items?.length) dispatch({ type: "restore", items: saved.items });
+    // asked: React Strict Mode runs mount effects twice in development; the ref survives, so we ask once.
+    if (autoSend && initialPrompt && !asked.current) {
+      asked.current = true;
+      // Clear ?ask= first so a refresh doesn't ask again.
+      window.history.replaceState(null, "", "/");
+      send(initialPrompt, saved?.items ?? []);
+    }
+    // Runs once on mount by design; `send` and the props are read at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (threadId.current) sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ threadId: threadId.current, items: state.items }));
@@ -59,7 +67,8 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [state.items]);
 
-  async function send(text: string) {
+  // shortcut: a run keeps going if you leave the page mid-stream (only Stop aborts it); abort on unmount once runs are resumable.
+  async function send(text: string, history: ChatItem[] = state.items) {
     text = text.trim();
     if (!text || state.running) return;
     setDraft("");
@@ -76,7 +85,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
       const res = await fetch("/api/agent", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ threadId: threadId.current, runId: crypto.randomUUID(), messages: [...toMessages(state), { id, role: "user", content: text }] }),
+        body: JSON.stringify({ threadId: threadId.current, runId: crypto.randomUUID(), messages: [...toMessages({ items: history, running: false }), { id, role: "user", content: text }] }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body) {
@@ -193,6 +202,14 @@ function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: stri
       );
     case "tool":
       return <StepItem step={item} onPrompt={onPrompt} />;
+    case "suggestions":
+      return (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested replies">
+          {item.options.map((o) => (
+            <Button key={o.prompt} variant="outline" size="sm" onClick={() => onPrompt(o.prompt)}>{o.label}</Button>
+          ))}
+        </div>
+      );
     case "approval":
       return item.status === "open" ? (
         <ApprovalForm requestId={item.requestId} draft={item.draft} model={item.model} onClosed={(c) => onClosed(item, c)} />

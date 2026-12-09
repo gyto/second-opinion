@@ -51,7 +51,8 @@ export type Determination = {
 
 /** One prior-authorization request, stored as one document (patient and coverage embedded). */
 export type AuthRequest = {
-  _id: string; // e.g. "PA-1001"
+  _id: string; // request number people use, e.g. "PA-1001"
+  recordId: string; // opaque ID used in URLs
   patient: FhirPatient;
   coverage: FhirCoverage;
   service: Coding; // CPT / HCPCS
@@ -64,6 +65,8 @@ export type AuthRequest = {
   /** The agent's latest draft, saved by the server when a run finishes. */
   draft?: Draft & { model: string };
   determination?: Determination;
+  /** Earlier decisions, kept when a request is reopened. */
+  history?: (Determination | { status: "manual_review" })[];
 };
 
 export type CriterionResult = {

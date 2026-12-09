@@ -16,8 +16,19 @@ test("review through the chat and sign with the card", async ({ page }) => {
   await page.getByRole("button", { name: "Sign and submit" }).click();
   await expect(log.getByText(`${id} is closed`)).toBeVisible();
 
-  await page.goto(`/reviews/${id}`);
+  // The request page lives at its record ID; find it through the queue.
+  await page.goto(`/queue?status=decided&q=${id}`);
+  await expect(page.getByRole("radio", { name: /Decided/ })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("link", { name: id }).click();
+  await expect(page).toHaveURL(/\/reviews\/[0-9a-f-]{36}$/);
   await expect(page.getByText("AI draft signed as written")).toBeVisible();
+
+  // Ask in chat: the assistant answers with options, and an option acts.
+  await page.getByRole("link", { name: "Ask in chat" }).click();
+  const options = page.getByRole("group", { name: "Suggested replies" });
+  await expect(options).toBeVisible({ timeout: 10_000 });
+  await options.getByRole("button", { name: `Reopen ${id}` }).click();
+  await expect(page.getByText(`${id} is back in the queue`)).toBeVisible();
 });
 
 test("answer the sign-off by typing", async ({ page }) => {

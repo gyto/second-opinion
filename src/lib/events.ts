@@ -16,6 +16,8 @@ export type AgentEvent =
   | { type: "TEXT_MESSAGE_END"; messageId: string }
   // Human-in-the-loop: the run stops here and waits for a person to sign.
   | { type: "CUSTOM"; name: "approval_required"; value: { requestId: string; draft: Draft; model: string } }
+  // Quick replies the user can click; each sends its prompt as the next message.
+  | { type: "CUSTOM"; name: "suggestions"; value: { options: { label: string; prompt: string }[] } }
   | { type: "RUN_FINISHED"; threadId: string; runId: string }
   | { type: "RUN_ERROR"; message: string };
 

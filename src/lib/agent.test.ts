@@ -10,6 +10,7 @@ vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: vi.fn() }));
 
 const kneeMri = (facts: AuthRequest["facts"]): AuthRequest => ({
   _id: "PA-1001",
+  recordId: "rec-1",
   patient: { resourceType: "Patient", id: "pt-1", name: [{ given: ["Test"], family: "Patient" }], gender: "female", birthDate: "1980-01-01" },
   coverage: { resourceType: "Coverage", subscriberId: "M1", payor: "Plan", plan: "PPO" },
   service: { system: "cpt", code: "73721", display: "MRI knee without contrast" },
@@ -28,7 +29,7 @@ const collect = async (req: AuthRequest, writer: Parameters<typeof runReview>[1]
 };
 const draftOf = (events: AgentEvent[]) => {
   const e = events.find((x) => x.type === "CUSTOM");
-  return e?.type === "CUSTOM" ? e.value.draft : undefined;
+  return e?.type === "CUSTOM" && e.name === "approval_required" ? e.value.draft : undefined;
 };
 
 describe("runReview", () => {
@@ -61,7 +62,7 @@ describe("runReview", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const events = await collect(kneeMri({ conservativeTherapyWeeks: 8, priorImaging: true }), broken);
     const custom = events.find((e) => e.type === "CUSTOM");
-    expect(custom?.type === "CUSTOM" && custom.value.model).toBe("Scripted (model unavailable)");
+    expect(custom?.type === "CUSTOM" && custom.name === "approval_required" && custom.value.model).toBe("Scripted (model unavailable)");
     expect(draftOf(events)?.rationale).toMatch(/Recommend approval/);
   });
 });
@@ -87,9 +88,17 @@ describe("SSE round trip", () => {
 
 describe("assistant turn + chat reducer", () => {
   const pending = kneeMri({ conservativeTherapyWeeks: 8, priorImaging: true });
+  const signed: AuthRequest = {
+    ...pending,
+    _id: "PA-1003",
+    status: "decided",
+    determination: { outcome: "deny", rationale: "Prior X-ray is missing from the records sent.", signedBy: "Dana Lee", signedAt: "2026-12-08T00:00:00Z", editedDraft: true, model: "Scripted", draft: { outcome: "pend", criteria: [], rationale: "x" } },
+  };
+  const reopenRequest = vi.fn(async () => true);
   const deps: AssistantDeps = {
-    getRequest: async (id) => (id === pending._id ? pending : id === "PA-1002" ? { ...pending, _id: id, status: "manual_review" } : null),
+    getRequest: async (id) => (id === pending._id ? pending : id === "PA-1002" ? { ...pending, _id: id, status: "manual_review" } : id === signed._id ? signed : null),
     listRequests: async () => [pending as QueueRow],
+    reopenRequest,
     writer: null,
     stepDelayMs: 0,
   };
@@ -121,8 +130,18 @@ describe("assistant turn + chat reducer", () => {
   });
 
   it("refuses closed or unknown requests, and explains itself otherwise", async () => {
-    expect(say(await turn("review PA-1002"))).toMatch(/already closed/);
+    expect(say(await turn("review PA-1002"))).toMatch(/manual review without an AI decision/);
     expect(say(await turn("review PA-9999"))).toMatch(/can't find/);
     expect(say(await turn("hello"))).toMatch(/Try "show the queue"/);
+  });
+
+  it("offers next steps for a signed decision, and acts on them", async () => {
+    const optionsOf = (events: AgentEvent[]) =>
+      events.flatMap((e) => (e.type === "CUSTOM" && e.name === "suggestions" ? e.value.options.map((o) => o.label) : []));
+    expect(optionsOf(await turn("Tell me about PA-1003"))).toEqual(["Explain the decision", "Draft a letter to the provider", "Reopen PA-1003"]);
+    expect(say(await turn("Explain the decision on PA-1003"))).toMatch(/Dana Lee signed "Deny/);
+    expect(say(await turn("Draft a letter to the provider for PA-1003"))).toMatch(/Dear Dr\. Test/);
+    expect(say(await turn("Reopen PA-1003"))).toMatch(/back in the queue/);
+    expect(reopenRequest).toHaveBeenCalledWith(signed);
   });
 });

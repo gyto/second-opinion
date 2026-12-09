@@ -5,6 +5,7 @@ export type ChatItem =
   | { kind: "user"; id: string; text: string }
   | { kind: "assistant"; id: string; text: string; error?: boolean }
   | { kind: "tool"; id: string; name: ToolName; args: string; result?: string }
+  | { kind: "suggestions"; id: string; options: { label: string; prompt: string }[] }
   | { kind: "approval"; id: string; requestId: string; draft: Draft; model: string; status: "open" | "signed" | "rejected"; outcome?: Outcome };
 
 export type ChatState = { items: ChatItem[]; running: boolean };
@@ -57,6 +58,7 @@ function applyEvent(state: ChatState, e: AgentEvent): ChatState {
     case "TOOL_CALL_RESULT":
       return { ...state, items: patch(items, e.toolCallId, (i) => (i.kind === "tool" ? { ...i, result: e.content } : i)) };
     case "CUSTOM":
+      if (e.name === "suggestions") return { ...state, items: [...items, { kind: "suggestions", id: `suggest_${items.length}`, options: e.value.options }] };
       return { ...state, items: [...items, { kind: "approval", id: `approval_${e.value.requestId}_${items.length}`, ...e.value, status: "open" }] };
     case "RUN_ERROR":
       return { items: [...items, { kind: "assistant", id: `err_${items.length}`, text: e.message, error: true }], running: false };

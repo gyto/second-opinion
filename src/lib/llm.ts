@@ -4,7 +4,7 @@ import { decodeChunks } from "./events";
 /** Something that turns a prompt into streamed text. */
 export type Writer = { model: string; write(system: string, user: string): AsyncIterable<string> };
 
-const WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"; // llama-3.1-8b was retired from Workers AI
 
 /** Local model on the developer's machine (https://ollama.com). Streams newline-delimited JSON. */
 function ollama(): Writer {

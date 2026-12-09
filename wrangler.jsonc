@@ -13,6 +13,8 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Logs and errors in the dashboard (Workers, second-opinion, Observability).
+  "observability": { "enabled": true },
   "ai": { "binding": "AI" },
   "vars": { "LLM_PROVIDER": "workers-ai" }
 }

@@ -2,7 +2,7 @@
 
 An AI-assisted review queue for prior-authorization requests, where **nothing is decided without a human signature**.
 
-The main screen is a conversation with an assistant. Ask it to "show the queue", "review the next urgent request" or "review PA-1003". The agent streams its work into the conversation: it reads the request, finds the coverage policy, checks each criterion (met, not met, or missing information), and drafts a decision with a written rationale. Then it stops and puts a sign-off card in the conversation. The reviewer signs the draft as written, edits it first, or rejects it and reviews the case by hand, with the card's buttons or by typing "approve" or "reject". Every decision records who signed, which model drafted it, and whether the draft was changed.
+The main screen is a conversation with an assistant. Ask it to "show the queue", "review the next urgent request" or "review PA-1003". The agent streams its work into the conversation: it reads the request, finds the coverage policy, checks each criterion (met, not met, or missing information), and drafts a decision with a written rationale. Then it stops and puts a sign-off card in the conversation. The reviewer signs the draft as written, edits it first, or rejects it and reviews the case by hand, with the card's buttons or by typing "sign" or "reject". Every decision records who signed, which model drafted it, and whether the draft was changed.
 
 A separate Queue page lists every request with filters and search.
 

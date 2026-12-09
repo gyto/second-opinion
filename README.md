@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-dark.svg">
+  <img src="docs/brand/logo.svg" alt="Second Opinion" width="360">
+</picture>
+
 # Second Opinion
 
 An AI-assisted review queue for prior-authorization requests, where **nothing is decided without a human signature**.

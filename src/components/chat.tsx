@@ -15,7 +15,7 @@ import { readEvents } from "@/lib/events";
 import { OUTCOME_LABEL, OUTCOME_VARIANT } from "@/lib/labels";
 
 const STORAGE_KEY = "second-opinion:chat";
-const SUGGESTIONS = ["Show the queue", "Review the next urgent request", "Review PA-1003"];
+const SUGGESTIONS = ["Show the queue", "Review the next urgent request", "What can I ask?"];
 const closedNote = (requestId: string, c: Closed) =>
   c.status === "signed"
     ? `Signed${c.edited ? " with your edits" : ""}: ${OUTCOME_LABEL[c.outcome]}. ${requestId} is closed. Say "next" for the next one.`
@@ -203,6 +203,18 @@ function Item({ item, onPrompt, onClosed }: { item: ChatItem; onPrompt: (t: stri
     case "tool":
       return <StepItem step={item} onPrompt={onPrompt} />;
     case "suggestions":
+      // With hints it is a list of commands: each one a button to try, and a line on what it does.
+      if (item.options.some((o) => o.hint))
+        return (
+          <ul className="divide-y rounded-lg border bg-card text-sm" aria-label="Things you can ask">
+            {item.options.map((o) => (
+              <li key={o.prompt} className="grid items-center gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-[14.75rem_1fr]">
+                <Button variant="outline" size="sm" className="justify-self-start" onClick={() => onPrompt(o.prompt)}>{o.label}</Button>
+                <span className="text-muted-foreground">{o.hint}</span>
+              </li>
+            ))}
+          </ul>
+        );
       return (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Suggested replies">
           {item.options.map((o) => (

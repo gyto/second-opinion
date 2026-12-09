@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { listRequests } from "@/lib/db";
-import { QueueTable } from "@/components/queue-table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { QueueTable, QueueTableSkeleton } from "@/components/queue-table";
 
 /** Server Component. The heading renders at once; the table streams in when the database answers. */
 export const metadata = { title: "Queue" };
@@ -13,7 +12,7 @@ export default function QueuePage() {
         <h1 className="text-3xl font-medium">Review queue</h1>
         <p className="text-muted-foreground mt-1 text-sm">Urgent requests first, then oldest first. Open one to see its details or review it with the assistant.</p>
       </div>
-      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+      <Suspense fallback={<QueueTableSkeleton />}>
         <Queue />
       </Suspense>
     </div>

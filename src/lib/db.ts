@@ -1,12 +1,9 @@
 import "server-only";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { connection } from "next/server";
 import type { AuthRequest, Determination, Draft, RequestStatus } from "./domain";
 
 // D1 binding from wrangler.jsonc. Locally `next dev` gets a SQLite file under .wrangler/.
-// connection() marks the caller as per-request, so `next build` never tries to read the database while prerendering.
 async function db() {
-  await connection();
   return (await getCloudflareContext({ async: true })).env.DB;
 }
 

@@ -14,6 +14,7 @@ import { chatReducer, initialChat, openApproval, toMessages, type ChatItem } fro
 import { readEvents } from "@/lib/events";
 import { OUTCOME_LABEL, OUTCOME_VARIANT } from "@/lib/labels";
 
+const STORAGE_KEY = "second-opinion:chat";
 const SUGGESTIONS = ["Show the queue", "Review the next urgent request", "Review PA-1003"];
 const closedNote = (requestId: string, c: Closed) =>
   c.status === "signed"
@@ -27,12 +28,33 @@ const closedNote = (requestId: string, c: Closed) =>
 export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
   const [state, dispatch] = useReducer(chatReducer, initialChat);
   const [draft, setDraft] = useState(initialPrompt);
-  const [threadId] = useState(() => crypto.randomUUID());
+  const threadId = useRef("");
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const pendingApproval = openApproval(state);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // The conversation survives moving between pages (kept for this browser tab only).
+  // Read after hydration, not during render: the server has no sessionStorage, so reading it
+  // while rendering would make the browser's first render differ from the server HTML.
+  useEffect(() => {
+    let saved: { threadId: string; items: ChatItem[] } | null = null;
+    try {
+      saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
+    } catch {}
+    threadId.current = saved?.threadId ?? crypto.randomUUID();
+    if (saved?.items?.length) dispatch({ type: "restore", items: saved.items });
+  }, []);
+  useEffect(() => {
+    if (threadId.current) sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ threadId: threadId.current, items: state.items }));
+  }, [state.items]);
+
+  function newChat() {
+    abortRef.current?.abort();
+    threadId.current = crypto.randomUUID();
+    dispatch({ type: "restore", items: [] });
+  }
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [state.items]);
@@ -54,7 +76,7 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
       const res = await fetch("/api/agent", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ threadId, runId: crypto.randomUUID(), messages: [...toMessages(state), { id, role: "user", content: text }] }),
+        body: JSON.stringify({ threadId: threadId.current, runId: crypto.randomUUID(), messages: [...toMessages(state), { id, role: "user", content: text }] }),
         signal: abort.signal,
       });
       if (!res.ok || !res.body) {
@@ -79,6 +101,11 @@ export function Chat({ initialPrompt = "" }: { initialPrompt?: string }) {
   return (
     <div className="flex h-[calc(100vh-7.5rem)] flex-col">
       <div role="log" aria-label="Conversation" aria-relevant="additions" className="mx-auto w-full max-w-3xl flex-1 space-y-3 overflow-y-auto pb-6">
+        {state.items.length > 0 && (
+          <div className="flex justify-end">
+            <Button variant="ghost" size="sm" onClick={newChat} disabled={state.running}>New conversation</Button>
+          </div>
+        )}
         {state.items.length === 0 && (
           <div className="mx-auto mt-16 max-w-md text-center">
             <h1 className="text-3xl font-medium">What should we review</h1>

@@ -132,7 +132,10 @@ describe("assistant turn + chat reducer", () => {
   it("refuses closed or unknown requests, and explains itself otherwise", async () => {
     expect(say(await turn("review PA-1002"))).toMatch(/manual review without an AI decision/);
     expect(say(await turn("review PA-9999"))).toMatch(/can't find/);
-    expect(say(await turn("hello"))).toMatch(/Try "show the queue"/);
+    const hello = await turn("hello");
+    expect(say(hello)).toMatch(/I didn't understand that/);
+    expect(hello.some((e) => e.type === "CUSTOM" && e.name === "suggestions" && e.value.options.every((o) => o.hint))).toBe(true);
+    expect(say(await turn("help"))).toMatch(/^Here is what I understand/);
   });
 
   it("offers next steps for a signed decision, and acts on them", async () => {

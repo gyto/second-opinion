@@ -14,8 +14,15 @@ export type AssistantDeps = {
   stepDelayMs?: number;
 };
 
-export const HELP =
-  'I review prior-authorization requests and draft a decision for you to sign. Try "show the queue", "find Victor", "review the next urgent request", or "review PA-1003".';
+/** What the assistant understands, shown for "help" and whenever a message doesn't match. */
+export const COMMANDS = [
+  { label: "Show the queue", prompt: "Show the queue", hint: "Lists the requests waiting for a decision, urgent ones first." },
+  { label: "Find Victor", prompt: "Find Victor", hint: "Searches by patient name, service or health plan. Small typos are fine." },
+  { label: "Review the next urgent request", prompt: "Review the next urgent request", hint: "Picks the oldest urgent request and drafts a decision for you." },
+  { label: "Review PA-1003", prompt: "Review PA-1003", hint: "Reviews one request by its number. Every request number starts with PA-." },
+];
+const HELP_TEXT =
+  'Here is what I understand. Tap one to try it, or type your own version. When a sign-off card is open, type "sign" or "reject". After a decision is signed, I can explain it, draft a letter to the provider, or reopen it.';
 
 const SEARCH = /^\s*(find|search( for)?|look ?up|look for|who is)\b/i;
 
@@ -75,7 +82,8 @@ export async function* respond(input: RunAgentInput, deps: AssistantDeps): Async
     });
     yield* say(runId, pending.length ? `${pending.length} requests are waiting. Here are the first ${Math.min(8, pending.length)}, urgent first. Pick one and I'll review it.` : "Nothing is waiting.");
   } else {
-    yield* say(runId, HELP);
+    yield* say(runId, /^\s*(help|commands?|\?|what can (you|i))/i.test(text) ? HELP_TEXT : `I didn't understand that. ${HELP_TEXT}`);
+    yield* options(...COMMANDS);
   }
 
   yield { type: "RUN_FINISHED", threadId, runId };

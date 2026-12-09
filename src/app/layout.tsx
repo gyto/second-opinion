@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
@@ -24,7 +25,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b bg-background">
           <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
             <nav aria-label="Main" className="flex items-center gap-6">
-              <Link href="/" className="text-[17px] font-medium">
+              <Link href="/" className="flex items-center gap-2 text-[17px] font-medium">
+                <Image src="/logo-mark.svg" alt="" width={24} height={24} priority />
                 Second Opinion
               </Link>
               <NavLink href="/">Assistant</NavLink>

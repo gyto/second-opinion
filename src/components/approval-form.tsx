@@ -18,6 +18,9 @@ import { signSchema, type SignInput } from "@/lib/sign-schema";
 /** Human-in-the-loop step: the reviewer signs the draft as is, edits it first, or rejects it. */
 export type Closed = { status: "signed"; outcome: Outcome; edited: boolean } | { status: "rejected" };
 
+/** The call itself failed, usually because a new version was deployed after this page loaded (its Server Action IDs changed). */
+const actionFailed = () => ({ ok: false as const, error: "The app was updated while this page was open. Reload the page and sign again; this conversation is kept." });
+
 export function ApprovalForm({ requestId, runId, draft, model, onClosed, onRegenerate }: { requestId: string; runId: string; draft: Draft; model: string; onClosed: (c: Closed) => void; onRegenerate?: () => void }) {
   const [serverError, setServerError] = useState<string>();
   const [pending, startTransition] = useTransition();
@@ -29,14 +32,14 @@ export function ApprovalForm({ requestId, runId, draft, model, onClosed, onRegen
 
   const submit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const result = await signDecision(requestId, runId, values);
+      const result = await signDecision(requestId, runId, values).catch(actionFailed);
       if (result.ok) onClosed({ status: "signed", outcome: values.outcome, edited: isDirty });
       else setServerError(result.error);
     }),
   );
   const reject = () =>
     startTransition(async () => {
-      const result = await rejectDraft(requestId);
+      const result = await rejectDraft(requestId).catch(actionFailed);
       if (result.ok) onClosed({ status: "rejected" });
       else setServerError(result.error);
     });

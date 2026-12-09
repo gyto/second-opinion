@@ -7,7 +7,9 @@
 
 An AI-assisted review queue for prior-authorization requests, where **nothing is decided without a human signature**.
 
-**Live:** [second-opinion.gyto23.workers.dev](https://second-opinion.gyto23.workers.dev/)
+**Live:** [second-opinion.gyto23.workers.dev](https://second-opinion.gyto23.workers.dev/) (sign-in required)
+
+![A review in the chat: the agent's steps, its draft, and the sign-off card](docs/screenshots/review.png)
 
 The main screen is a conversation with an assistant. Ask it to "show the queue", "find Victor" (close spellings count), "review the next urgent request" or "review PA-1003". The agent streams its work into the conversation: it reads the request, finds the coverage policy, checks each criterion (met, not met, or missing information), and drafts a decision with a written rationale. Then it stops and puts a sign-off card in the conversation. The reviewer signs the draft as written, edits it first, or rejects it and reviews the case by hand, with the card's buttons or by typing "sign" or "reject". Every decision records who signed, which model drafted it, and whether the draft was changed.
 
@@ -25,6 +27,16 @@ All patients and requests are generated test data.
 - **Shareable links.** Unguessable record IDs in review URLs, and queue filters kept in the address bar ([ADR 7](docs/adr/0007-record-ids-and-url-state.md)).
 - **Accessible.** Keyboard-only use, labelled controls, live-region progress for screen readers, skip link. Automated WCAG 2.2 AA checks (axe) run in light and dark mode.
 - **Runs on Cloudflare**: Next.js on Workers via OpenNext, data in D1 ([ADR 3](docs/adr/0003-d1-json-documents.md)).
+
+## Screenshots
+
+| Queue | Search and help |
+| --- | --- |
+| ![Review queue with status filters and search](docs/screenshots/queue.png) | ![Finding a patient by name, then the list of things you can ask](docs/screenshots/help.png) |
+
+Dark mode follows the system setting:
+
+![A review in dark mode](docs/screenshots/review-dark.png)
 
 ## How it works
 

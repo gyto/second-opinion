@@ -13,12 +13,12 @@ export type QueueRow = Pick<AuthRequest, "_id" | "recordId" | "patient" | "servi
 
 export async function listRequests(): Promise<QueueRow[]> {
   const { results } = await (await db())
-    .prepare("SELECT doc FROM auth_requests ORDER BY priority = 'urgent' DESC, submitted_at ASC")
-    .all<{ doc: string }>();
-  return results.map(({ doc }) => {
+    .prepare("SELECT doc, record_id FROM auth_requests ORDER BY priority = 'urgent' DESC, submitted_at ASC")
+    .all<{ doc: string; record_id: string }>();
+  return results.map(({ doc, record_id }) => {
     const r = JSON.parse(doc) as AuthRequest;
-    // Only what the table shows goes to the browser.
-    return { _id: r._id, recordId: r.recordId, patient: r.patient, coverage: r.coverage, service: r.service, priority: r.priority, submittedAt: r.submittedAt, status: r.status, outcome: r.determination?.outcome };
+    // Only what the table shows goes to the browser. The record ID comes from its indexed column, the one URLs are looked up by.
+    return { _id: r._id, recordId: record_id, patient: r.patient, coverage: r.coverage, service: r.service, priority: r.priority, submittedAt: r.submittedAt, status: r.status, outcome: r.determination?.outcome };
   });
 }
 

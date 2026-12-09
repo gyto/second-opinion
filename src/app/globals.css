@@ -1,7 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the operating system setting. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 /* shadcn/ui theme variables. Graphite neutrals; one accent, the blue-black of pen ink, used for actions and signatures. */
 @theme inline {
@@ -54,6 +55,33 @@
   --border: rgb(23 23 23 / 0.09);
   --input: rgb(23 23 23 / 0.14);
   --ring: #23408e;
+  color-scheme: light;
+}
+
+/* Same roles at night: graphite surfaces, the ink lightened so it still reads on dark. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121214;
+    --foreground: #ededee;
+    --card: #1a1a1d;
+    --card-foreground: #ededee;
+    --popover: #1a1a1d;
+    --popover-foreground: #ededee;
+    --primary: #a9b9e8; /* ink, lightened */
+    --primary-foreground: #121a33;
+    --secondary: #232327;
+    --secondary-foreground: #ededee;
+    --muted: #232327;
+    --muted-foreground: #a0a0a8;
+    --accent: #1e2640;
+    --accent-foreground: #ededee;
+    --destructive: #ef6b63;
+    --caution: #e0a33a;
+    --border: rgb(255 255 255 / 0.1);
+    --input: rgb(255 255 255 / 0.16);
+    --ring: #a9b9e8;
+    color-scheme: dark;
+  }
 }
 
 @layer base {

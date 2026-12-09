@@ -6,7 +6,7 @@ export type ChatItem =
   | { kind: "assistant"; id: string; text: string; error?: boolean }
   | { kind: "tool"; id: string; name: ToolName; args: string; result?: string }
   | { kind: "suggestions"; id: string; options: { label: string; prompt: string; hint?: string }[] }
-  | { kind: "approval"; id: string; requestId: string; draft: Draft; model: string; status: "open" | "signed" | "rejected"; outcome?: Outcome };
+  | { kind: "approval"; id: string; requestId: string; runId: string; draft: Draft; model: string; status: "open" | "signed" | "rejected"; outcome?: Outcome };
 
 export type ChatState = { items: ChatItem[]; running: boolean };
 

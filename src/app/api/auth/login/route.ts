@@ -1,13 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SignJWT } from "jose";
 import { entra, FLOW_COOKIE, pkceChallenge, randomToken } from "@/lib/oidc";
-import { entraConfigured, sessionKey } from "@/lib/session";
-
-
+import { demoMode, entraConfigured, sessionKey } from "@/lib/session";
 
 /** Step 1: send the browser to Microsoft with a fresh state, nonce and PKCE challenge. */
 export async function GET(req: NextRequest) {
-  if (!entraConfigured()) return NextResponse.redirect(new URL("/", req.url));
+  if (demoMode()) return NextResponse.redirect(new URL("/", req.url));
+  if (!entraConfigured()) return new NextResponse("Sign-in is not configured. Set the ENTRA_ secrets, or DEMO_MODE=1 for a public demo.", { status: 503 });
   const e = entra();
   const state = randomToken(); // ties the callback to this browser (stops login CSRF)
   const nonce = randomToken(); // ties the ID token to this login (stops token replay)

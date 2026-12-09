@@ -78,7 +78,7 @@ export async function* runReview(req: AuthRequest, { writer, stepDelayMs = 400, 
   yield { type: "TEXT_MESSAGE_END", messageId };
 
   const draft: Draft = { outcome, criteria, rationale: rationale.trim() };
-  yield { type: "CUSTOM", name: "approval_required", value: { requestId: req._id, draft, model } };
+  yield { type: "CUSTOM", name: "approval_required", value: { requestId: req._id, runId, draft, model } };
 }
 
 /** Emits one tool call as AG-UI events: start, arguments, end, then the result. Ids are unique per run. */

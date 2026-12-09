@@ -17,7 +17,7 @@ import { signSchema, type SignInput } from "@/lib/sign-schema";
 /** Human-in-the-loop step: the reviewer signs the draft as is, edits it first, or rejects it. */
 export type Closed = { status: "signed"; outcome: Outcome; edited: boolean } | { status: "rejected" };
 
-export function ApprovalForm({ requestId, draft, model, onClosed }: { requestId: string; draft: Draft; model: string; onClosed: (c: Closed) => void }) {
+export function ApprovalForm({ requestId, runId, draft, model, onClosed }: { requestId: string; runId: string; draft: Draft; model: string; onClosed: (c: Closed) => void }) {
   const [serverError, setServerError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const form = useForm<SignInput>({
@@ -28,7 +28,7 @@ export function ApprovalForm({ requestId, draft, model, onClosed }: { requestId:
 
   const submit = form.handleSubmit((values) =>
     startTransition(async () => {
-      const result = await signDecision(requestId, values);
+      const result = await signDecision(requestId, runId, values);
       if (result.ok) onClosed({ status: "signed", outcome: values.outcome, edited: isDirty });
       else setServerError(result.error);
     }),

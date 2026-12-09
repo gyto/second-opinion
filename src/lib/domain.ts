@@ -62,8 +62,8 @@ export type AuthRequest = {
   submittedAt: string;
   facts: ClinicalFacts;
   status: RequestStatus;
-  /** The agent's latest draft, saved by the server when a run finishes. */
-  draft?: Draft & { model: string };
+  /** The agent's latest draft, saved by the server when a run finishes. runId names the run that wrote it. */
+  draft?: Draft & { model: string; runId: string };
   determination?: Determination;
   /** Earlier decisions, kept when a request is reopened. */
   history?: (Determination | { status: "manual_review" })[];

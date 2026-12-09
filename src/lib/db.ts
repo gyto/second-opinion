@@ -64,7 +64,7 @@ export async function closeRequest(id: string, status: Exclude<RequestStatus, "p
 }
 
 /** Saves the agent's draft on the server, so the signature step never trusts a draft sent by the browser. */
-export async function saveDraft(id: string, draft: Draft & { model: string }) {
+export async function saveDraft(id: string, draft: Draft & { model: string; runId: string }) {
   await (await db())
     .prepare("UPDATE auth_requests SET doc = json_set(doc, '$.draft', json(?1)) WHERE id = ?2 AND status = 'pending'")
     .bind(JSON.stringify(draft), id)

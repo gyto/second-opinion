@@ -50,5 +50,6 @@
     "vitest": "^5.1.2",
     "wrangler": "^4.172.1"
   },
-  "type": "module"
+  "type": "module",
+  "packageManager": "yarn@1.22.22"
 }

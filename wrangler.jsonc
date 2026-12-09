@@ -14,7 +14,10 @@
     }
   ],
   // Logs and errors in the dashboard (Workers, second-opinion, Observability).
-  "observability": { "enabled": true },
+  "observability": {
+    "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": false, "head_sampling_rate": 1, "persist": true }
+  },
   "ai": { "binding": "AI" },
   "vars": { "LLM_PROVIDER": "workers-ai" }
 }

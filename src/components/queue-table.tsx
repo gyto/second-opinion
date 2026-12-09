@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { QueueRow } from "@/lib/db";
 import { patientName, type RequestStatus } from "@/lib/domain";
@@ -110,6 +111,41 @@ export function QueueTable({ rows }: { rows: QueueRow[] }) {
         </Table>
       </div>
       <p className="text-muted-foreground text-sm" aria-live="polite">Showing {visible.length} of {rows.length} requests.</p>
+    </div>
+  );
+}
+
+const SKELETON_WIDTHS = ["w-14", "w-28", "w-44", "w-24", "w-12", "w-24", "w-14"];
+
+/** Same frame as the table, so nothing jumps when the rows arrive. */
+export function QueueTableSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true">
+      <p className="sr-only" role="status">Loading requests</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Skeleton className="bg-muted h-9 w-[25rem]" />
+        <Skeleton className="bg-muted h-9 w-60" />
+      </div>
+      <div className="rounded-xl border bg-card px-2">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {["Request", "Patient", "Service", "Plan", "Priority", "Submitted (UTC)", "Status"].map((h) => <TableHead key={h}>{h}</TableHead>)}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {Array.from({ length: 10 }, (_, i) => (
+              <TableRow key={i}>
+                {SKELETON_WIDTHS.map((w, j) => (
+                  <TableCell key={j}>
+                    <Skeleton className={`bg-muted h-4 ${w}`} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </div>
   );
 }
